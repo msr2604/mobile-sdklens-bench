@@ -1,0 +1,356 @@
+# Pinned SDKs for the synthetic-APK ground-truth benchmark (bench/README.md).
+#
+# Each [[sdk]] is one registry SDK (`id` = registry id) added to a test app through one Maven
+# coordinate at an exact version. `repo` names the Maven repository (bench/resolve.py REPOS).
+# `init` is Java placed in a static method with `a` (Activity), `c` (Context) and `app`
+# (Application) in scope, wrapped in try/catch(Throwable). It makes the app call the SDK the way a
+# real app would, so R8 keeps the code an app would really use. When `init` does not compile
+# against the pinned version, the builder falls back to referencing one public class under the
+# SDK's registry package prefix (recorded per APK in truth.json as init="class-ref").
+#
+# Versions were the newest stable release on 2026-12-02.
+
+[[sdk]]
+id = "google_mobile_ads"
+coord = "com.google.android.gms:play-services-ads:25.5.0"
+repo = "google"
+init = "com.google.android.gms.ads.MobileAds.initialize(c);"
+
+[[sdk]]
+id = "firebase_analytics"
+coord = "com.google.firebase:firebase-analytics:24.0.0"
+repo = "google"
+init = "com.google.firebase.analytics.FirebaseAnalytics.getInstance(c).logEvent(\"x\", null);"
+
+[[sdk]]
+id = "firebase_crashlytics"
+coord = "com.google.firebase:firebase-crashlytics:21.1.0"
+repo = "google"
+init = "com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().log(\"x\");"
+
+[[sdk]]
+id = "google_ump"
+coord = "com.google.android.ump:user-messaging-platform:4.0.0"
+repo = "google"
+init = "com.google.android.ump.UserMessagingPlatform.getConsentInformation(c).canRequestAds();"
+
+[[sdk]]
+id = "facebook_sdk"
+coord = "com.facebook.android:facebook-core:19.0.1"
+repo = "central"
+init = "com.facebook.FacebookSdk.sdkInitialize(c); com.facebook.appevents.AppEventsLogger.newLogger(c).logEvent(\"x\");"
+
+[[sdk]]
+id = "appsflyer"
+coord = "com.appsflyer:af-android-sdk:7.0.4"
+repo = "central"
+init = "com.appsflyer.AppsFlyerLib.getInstance().init(\"k\", null, c); com.appsflyer.AppsFlyerLib.getInstance().start();"
+
+[[sdk]]
+id = "adjust"
+coord = "com.adjust.sdk:adjust-android:5.8.1"
+repo = "central"
+init = "com.adjust.sdk.Adjust.initSdk(new com.adjust.sdk.AdjustConfig(c, \"tok\", com.adjust.sdk.AdjustConfig.ENVIRONMENT_SANDBOX));"
+
+[[sdk]]
+id = "applovin"
+coord = "com.applovin:applovin-sdk:13.7.1"
+repo = "central"
+init = "com.applovin.sdk.AppLovinSdk.getInstance(c).initialize(com.applovin.sdk.AppLovinSdkInitializationConfiguration.builder(\"k\").build(), null);"
+
+[[sdk]]
+id = "unity_ads"
+coord = "com.unity3d.ads:unity-ads:4.22.0"
+repo = "central"
+init = "com.unity3d.ads.UnityAds.initialize(c, \"1\", true, null);"
+
+[[sdk]]
+id = "ironsource"
+coord = "com.unity3d.ads-mediation:mediation-sdk:9.8.0"
+repo = "central"
+init = "com.unity3d.mediation.LevelPlay.init(c, new com.unity3d.mediation.LevelPlayInitRequest.Builder(\"k\").build(), null);"
+
+[[sdk]]
+id = "sentry"
+coord = "io.sentry:sentry-android:8.66.0"
+repo = "central"
+init = "io.sentry.android.core.SentryAndroid.init(c);"
+
+[[sdk]]
+id = "amplitude"
+coord = "com.amplitude:analytics-android:1.37.2"
+repo = "central"
+init = "new com.amplitude.android.Amplitude(new com.amplitude.android.Configuration(\"k\", c)).track(\"x\");"
+
+[[sdk]]
+id = "mixpanel"
+coord = "com.mixpanel.android:mixpanel-android:8.13.0"
+repo = "central"
+init = "com.mixpanel.android.mpmetrics.MixpanelAPI.getInstance(c, \"t\", true).track(\"x\");"
+
+[[sdk]]
+id = "onesignal"
+coord = "com.onesignal:OneSignal:5.11.0"
+repo = "central"
+init = "com.onesignal.OneSignal.initWithContext(c, \"appid\");"
+
+[[sdk]]
+id = "branch"
+coord = "io.branch.sdk.android:library:5.22.0"
+repo = "central"
+init = "io.branch.referral.Branch.getAutoInstance(c);"
+
+[[sdk]]
+id = "bugsnag"
+coord = "com.bugsnag:bugsnag-android:6.28.1"
+repo = "central"
+init = "com.bugsnag.android.Bugsnag.start(c);"
+
+[[sdk]]
+id = "datadog_rum"
+coord = "com.datadoghq:dd-sdk-android-rum:3.16.0"
+repo = "central"
+init = "com.datadog.android.Datadog.initialize(c, new com.datadog.android.core.configuration.Configuration.Builder(\"tok\", \"env\").build(), com.datadog.android.privacy.TrackingConsent.GRANTED); com.datadog.android.rum.Rum.enable(new com.datadog.android.rum.RumConfiguration.Builder(\"app\").build());"
+
+[[sdk]]
+id = "yandex_mobile_ads"
+coord = "com.yandex.android:mobileads:8.6.0"
+repo = "central"
+init = "com.yandex.mobile.ads.common.YandexAds.initialize(c, () -> {});"
+
+[[sdk]]
+id = "yandex_appmetrica"
+coord = "io.appmetrica.analytics:analytics:8.6.0"
+repo = "central"
+init = "io.appmetrica.analytics.AppMetrica.activate(c, io.appmetrica.analytics.AppMetricaConfig.newConfigBuilder(\"k\").build());"
+
+[[sdk]]
+id = "mytarget"
+coord = "com.my.target:mytarget-sdk:5.52.5"
+repo = "central"
+init = "com.my.target.common.MyTargetManager.initSdk(c);"
+
+[[sdk]]
+id = "mytracker"
+coord = "com.my.tracker:mytracker-sdk:3.6.0"
+repo = "central"
+init = "com.my.tracker.MyTracker.initTracker(\"k\", app);"
+
+[[sdk]]
+id = "vk_sdk"
+coord = "com.vk:android-sdk-core:4.1.0"
+repo = "central"
+init = "com.vk.api.sdk.VK.initialize(c);"
+
+[[sdk]]
+id = "pangle"
+coord = "com.pangle.global:pag-sdk:8.4.0.6"
+repo = "pangle"
+init = "com.bytedance.sdk.openadsdk.api.init.PAGSdk.init(c, new com.bytedance.sdk.openadsdk.api.init.PAGConfig.Builder().appId(\"1\").build(), null);"
+
+[[sdk]]
+id = "mintegral"
+coord = "com.mbridge.msdk.oversea:mbridge_android_sdk:17.2.21"
+repo = "mintegral"
+init = "com.mbridge.msdk.MBridgeSDK s = com.mbridge.msdk.out.MBridgeSDKFactory.getMBridgeSDK(); s.init(s.getMBConfigurationMap(\"a\", \"k\"), c);"
+
+[[sdk]]
+id = "huawei_hms_core"
+coord = "com.huawei.hms:base:6.13.0.304"
+repo = "huawei"
+init = "com.huawei.hms.api.HuaweiApiAvailability.getInstance().isHuaweiMobileServicesAvailable(c);"
+
+[[sdk]]
+id = "jpush"
+coord = "cn.jiguang.sdk:jpush:6.3.1"
+repo = "central"
+init = "cn.jpush.android.api.JPushInterface.init(c);"
+
+[[sdk]]
+id = "umeng"
+coord = "com.umeng.umsdk:common:10.0.2"
+repo = "central"
+init = "com.umeng.commonsdk.UMConfigure.preInit(c, \"k\", \"ch\"); com.umeng.commonsdk.UMConfigure.init(c, \"k\", \"ch\", com.umeng.commonsdk.UMConfigure.DEVICE_TYPE_PHONE, \"\"); com.umeng.analytics.MobclickAgent.onEvent(c, \"x\");"
+
+[[sdk]]
+id = "getui"
+coord = "com.getui:gtsdk:3.3.17.0"
+repo = "getui"
+init = "com.igexin.sdk.PushManager.getInstance().initialize(c);"
+
+[[sdk]]
+id = "tencent_bugly"
+coord = "com.tencent.bugly:crashreport:4.1.9.7"
+repo = "central"
+init = "com.tencent.bugly.crashreport.CrashReport.initCrashReport(c, \"id\", false);"
+
+[[sdk]]
+id = "tencent_gdt"
+coord = "com.qq.e.union:union:4.712.1582"
+repo = "central"
+init = "com.qq.e.comm.managers.GDTAdSdk.init(c, \"id\");"
+
+[[sdk]]
+id = "liftoff_vungle"
+coord = "com.vungle:vungle-ads:7.8.1"
+repo = "central"
+init = "com.vungle.ads.VungleAds.init(c, \"id\", null);"
+
+[[sdk]]
+id = "inmobi"
+coord = "com.inmobi.monetization:inmobi-ads-kotlin:11.5.1"
+repo = "central"
+init = "com.inmobi.sdk.InMobiSdk.init(c, \"id\", null, null);"
+
+[[sdk]]
+id = "clevertap"
+coord = "com.clevertap.android:clevertap-android-sdk:8.6.0"
+repo = "central"
+init = "com.clevertap.android.sdk.CleverTapAPI.getDefaultInstance(c);"
+
+[[sdk]]
+id = "braze"
+coord = "com.braze:android-sdk-base:45.0.1"
+repo = "central"
+init = "com.braze.Braze.getInstance(c).logCustomEvent(\"x\");"
+
+[[sdk]]
+id = "posthog"
+coord = "com.posthog:posthog-android:4.2.3"
+repo = "central"
+init = "com.posthog.android.PostHogAndroid.Companion.setup(c, new com.posthog.android.PostHogAndroidConfig(\"k\"));"
+
+[[sdk]]
+id = "microsoft_app_center"
+coord = "com.microsoft.appcenter:appcenter-analytics:5.0.6"
+repo = "central"
+init = "com.microsoft.appcenter.AppCenter.start(app, \"s\", com.microsoft.appcenter.analytics.Analytics.class);"
+
+[[sdk]]
+id = "microsoft_clarity"
+coord = "com.microsoft.clarity:clarity:3.10.0"
+repo = "central"
+init = "com.microsoft.clarity.Clarity.initialize(c, new com.microsoft.clarity.ClarityConfig(\"p\"));"
+
+[[sdk]]
+id = "kochava"
+coord = "com.kochava.tracker:tracker:5.7.1"
+repo = "central"
+init = "com.kochava.tracker.Tracker.getInstance().startWithAppGuid(c, \"g\");"
+
+[[sdk]]
+id = "chartboost"
+coord = "com.chartboost:chartboost-sdk:9.2.1"
+repo = "central"
+init = "com.chartboost.sdk.Chartboost.startWithAppId(c, \"a\", \"s\", null);"
+
+[[sdk]]
+id = "countly"
+coord = "ly.count.android:sdk:26.1.6"
+repo = "central"
+init = "ly.count.android.sdk.Countly.sharedInstance().init(new ly.count.android.sdk.CountlyConfig(app, \"k\", \"https://x\"));"
+
+[[sdk]]
+id = "new_relic"
+coord = "com.newrelic.agent.android:android-agent:7.8.6"
+repo = "central"
+init = "com.newrelic.agent.android.NewRelic.withApplicationToken(\"t\").start(c);"
+
+[[sdk]]
+id = "pushwoosh"
+coord = "com.pushwoosh:pushwoosh:6.17.5"
+repo = "central"
+init = "com.pushwoosh.Pushwoosh.getInstance().registerForPushNotifications();"
+
+[[sdk]]
+id = "revenuecat"
+coord = "com.revenuecat.purchases:purchases:11.5.0"
+repo = "central"
+init = "com.revenuecat.purchases.Purchases.configure(new com.revenuecat.purchases.PurchasesConfiguration.Builder(c, \"k\").build());"
+
+[[sdk]]
+id = "flurry"
+coord = "com.flurry.android:analytics:14.4.0"
+repo = "central"
+init = "new com.flurry.android.FlurryAgent.Builder().build(c, \"k\");"
+
+[[sdk]]
+id = "airship"
+coord = "com.urbanairship.android:urbanairship-core:21.2.0"
+repo = "central"
+init = "com.urbanairship.UAirship.takeOff(app);"
+
+[[sdk]]
+id = "instabug"
+coord = "com.instabug.library:instabug:16.0.2"
+repo = "central"
+init = "new com.instabug.library.Instabug.Builder(app, \"t\").build();"
+
+[[sdk]]
+id = "sensors_data"
+coord = "com.sensorsdata.analytics.android:SensorsAnalyticsSDK:6.9.10"
+repo = "central"
+init = "com.sensorsdata.analytics.android.sdk.SensorsDataAPI.startWithConfigOptions(c, new com.sensorsdata.analytics.android.sdk.SAConfigOptions(\"https://x\"));"
+
+[[sdk]]
+id = "alipay_sdk"
+coord = "com.alipay.sdk:alipaysdk-android:15.8.43"
+repo = "central"
+init = "new com.alipay.sdk.app.PayTask(a).getVersion();"
+
+[[sdk]]
+id = "wechat_open_sdk"
+coord = "com.tencent.mm.opensdk:wechat-sdk-android:6.8.40"
+repo = "central"
+init = "com.tencent.mm.opensdk.openapi.WXAPIFactory.createWXAPI(c, \"id\", true);"
+
+[[sdk]]
+id = "baidu_location"
+coord = "com.baidu.lbsyun:BaiduMapSDK_Location:9.7.0"
+repo = "central"
+init = "new com.baidu.location.LocationClient(c);"
+
+[[sdk]]
+id = "gaode_amap_location"
+coord = "com.amap.api:location:11.3.101"
+repo = "central"
+init = "new com.amap.api.location.AMapLocationClient(c);"
+
+[[sdk]]
+id = "digital_turbine_fyber"
+coord = "com.fyber:fairbid-sdk:3.68.3"
+repo = "central"
+init = "com.fyber.FairBid.start(\"id\", a);"
+
+[[sdk]]
+id = "bytedance_applog"
+coord = "com.bytedance.applog:RangersAppLog-Lite-cn:6.14.2"
+repo = "central"
+init = "com.bytedance.applog.AppLog.init(c, new com.bytedance.applog.InitConfig(\"id\", \"ch\"));"
+
+[[sdk]]
+id = "heap"
+coord = "com.heapanalytics.android:heap-android-client:1.10.6"
+repo = "central"
+init = "com.heapanalytics.android.Heap.init(c, \"id\");"
+
+# Libraries that are not trackers, for negative apps.
+[[negative]]
+id = "okhttp"
+# okhttp 5 is a Kotlin Multiplatform module whose JVM jar is empty (Gradle picks okhttp-android
+# through Gradle module metadata, which bench/resolve.py does not read); 4.12.0 is a plain jar.
+coord = "com.squareup.okhttp3:okhttp:4.12.0"
+repo = "central"
+init = "new okhttp3.OkHttpClient();"
+
+[[negative]]
+id = "glide"
+coord = "com.github.bumptech.glide:glide:5.0.10"
+repo = "central"
+init = "com.bumptech.glide.Glide.with(c);"
+
+[[negative]]
+id = "appcompat"
+coord = "androidx.appcompat:appcompat:1.8.0"
+repo = "google"
+init = "new androidx.appcompat.app.AppCompatDialog(c);"
