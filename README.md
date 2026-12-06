@@ -44,6 +44,11 @@ python bench/ios_bundles.py
 python bench/fdroid_eval.py ~/sdklens-corpus
 ```
 
+The `exodus` step compares sdklens with Exodus-style detection. Download Exodus Privacy's
+public tracker list yourself, under its own licence, and save it as
+`$SDKLENS_BENCH/exodus/trackers.json`. The bench reads its signatures at run time only. This
+repository never stores or redistributes them.
+
 `BENCH_JAVA_MEM` (default `3g`) and `BENCH_THREADS` (default `3`) bound D8/R8.
 
 ## How one APK is made

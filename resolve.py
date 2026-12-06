@@ -38,6 +38,15 @@ REPOS = {
 USER_AGENT = "sdklens-bench/0.1 (benchmark resolver)"
 
 
+_PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]*")
+
+
+def _safe(*parts: str) -> bool:
+    """Maven coordinates come from downloaded POMs: allow only plain names, so a crafted value
+    such as `../../x` can never steer a cache path."""
+    return all(_PART.fullmatch(p or "") and ".." not in p for p in parts)
+
+
 def _key(g: str, a: str) -> str:
     return f"{g}:{a}"
 
@@ -130,6 +139,8 @@ class Resolver:
         return self.cache / g.replace(".", "/") / a / v
 
     def versions(self, g: str, a: str) -> list[str]:
+        if not _safe(g, a):
+            return []
         rel = f"{g.replace('.', '/')}/{a}/maven-metadata.xml"
         dest = self.cache / g.replace(".", "/") / a / "maven-metadata.xml"
         p = self._fetch(rel, dest, _key(g, a))
@@ -147,6 +158,9 @@ class Resolver:
         k = (g, a, v)
         if k in self.poms:
             return self.poms[k]
+        self.poms[k] = None  # until parsed: a parent cycle ends here instead of recursing
+        if not _safe(g, a, v):
+            return None
         rel = f"{g.replace('.', '/')}/{a}/{v}/{a}-{v}.pom"
         p = self._fetch(rel, self._dir(g, a, v) / f"{a}-{v}.pom", _key(g, a))
         if not p:
@@ -320,6 +334,8 @@ class Resolver:
 
     def artifact(self, g: str, a: str, v: str) -> Path | None:
         """Download the AAR or JAR for g:a:v; None for POM-only modules."""
+        if not _safe(g, a, v):
+            return None
         pom = self.pom(g, a, v)
         packaging = (pom.packaging if pom else "jar") or "jar"
         exts = ["aar", "jar"] if packaging == "aar" else ["jar", "aar"]
