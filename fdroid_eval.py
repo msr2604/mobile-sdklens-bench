@@ -107,7 +107,7 @@ def framework_rows(corpus: Path, manifest: list, out: Path) -> None:
         if not dest.exists():
             continue
         doc = json.loads(dest.read_text())
-        eco = ("npm", "pub", "cordova_plugin")
+        eco = ("npm", "pub")
         decl_all = {d["name"] for d in app["declared_dependencies"] if d["ecosystem"] in eco}
         decl_rt = {
             d["name"]

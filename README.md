@@ -23,7 +23,7 @@ Nothing downloaded or built is stored in this repository. Everything goes to
 
 ## Requirements
 
-- Python 3.11+ with sdklens installed (the repository's `.venv`).
+- Python 3.12+ with sdklens installed (the repository's `.venv`).
 - A JDK (`javac`, `java`, `keytool`).
 - Android SDK: `platforms/android-35/android.jar`, `build-tools/36.0.0` (`aapt2`, `zipalign`,
   `apksigner`). `ANDROID_HOME` overrides `~/Library/Android/sdk`.
