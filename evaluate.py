@@ -8,15 +8,18 @@
 Ground truth per APK (truth.json):
 - declared: the SDKs the app was built with (its `sdks`), each called from app code;
 - transitive: other registry SDKs whose Maven coordinates are in the resolved dependency
-  closure (for example play-services-ads brings user-messaging-platform). They are in the build,
-  but R8 may remove them when the app does not use them, so they count neither as false
-  positives when found nor as misses when not found; their detection rate is reported apart.
+  closure (for example play-services-ads brings user-messaging-platform), or whose classes are
+  compiled into a resolved artifact under the other SDK's own package (ad SDKs ship IAB Open
+  Measurement as com.iab.omid.library.<partner>). They are in the build, but R8 may remove them
+  when the app does not use them, so they count neither as false positives when found nor as
+  misses when not found; their detection rate is reported apart.
 A finding outside declared+transitive is a false positive.
 """
 
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import math
 import os
@@ -43,6 +46,7 @@ LEVELS = ("high", "medium", "low")
 # Exodus tracker names for the registry SDKs in this benchmark (evaluation only; the
 # signatures themselves are read at run time from the local trackers.json and never stored).
 EXODUS_NAMES = {
+    "iab_open_measurement": ["IAB Open Measurement"],
     "google_mobile_ads": ["Google AdMob"],
     "firebase_analytics": ["Google Firebase Analytics"],
     "firebase_crashlytics": ["Google CrashLytics"],
@@ -141,6 +145,59 @@ def transitive_ids(resolved: dict[str, str], owners) -> set[str]:
         for og, oa, sid in owners:
             if og == g and (oa in ("*", a)):
                 ids.add(sid)
+    return ids | embedded_ids(resolved)
+
+
+def registry_packages() -> list[tuple[str, str]]:
+    """(package prefix with slashes and a trailing slash, sdk id) for every registry SDK."""
+    out = []
+    for f in sorted(REGISTRY.glob("*.toml")):
+        d = tomllib.loads(f.read_text())
+        for prefix in d.get("signals", {}).get("android_packages", []):
+            out.append((prefix.replace(".", "/") + "/", d["id"]))
+    return out
+
+
+_EMBEDDED: dict[str, set[str]] = {}
+# A handful of classes under a prefix is a small helper library that shares it
+# (play-services-ads-identifier has 5 under com.google.android.gms.ads), not the SDK compiled in.
+MIN_EMBEDDED_CLASSES = 20
+
+
+def _class_names(path: Path) -> list[str]:
+    """Class file names in a JAR, or in an AAR's classes.jar and libs/*.jar."""
+    names: list[str] = []
+    with zipfile.ZipFile(path) as z:
+        if path.suffix == ".jar":
+            return [n for n in z.namelist() if n.endswith(".class")]
+        for inner in z.namelist():
+            if inner == "classes.jar" or (inner.startswith("libs/") and inner.endswith(".jar")):
+                with zipfile.ZipFile(io.BytesIO(z.read(inner))) as j:
+                    names += [n for n in j.namelist() if n.endswith(".class")]
+    return names
+
+
+def embedded_ids(resolved: dict[str, str]) -> set[str]:
+    """Registry SDKs whose classes a resolved artifact carries in its own files."""
+    packages = registry_packages()
+    ids: set[str] = set()
+    for ga, version in resolved.items():
+        if ga not in _EMBEDDED:
+            g, a = ga.split(":")
+            folder = ROOT / "m2" / g.replace(".", "/") / a / version
+            found: set[str] = set()
+            for ext in (".aar", ".jar"):
+                path = folder / f"{a}-{version}{ext}"
+                if path.exists():
+                    names = _class_names(path)
+                    found = {
+                        sid
+                        for prefix, sid in packages
+                        if sum(n.startswith(prefix) for n in names) >= MIN_EMBEDDED_CLASSES
+                    }
+                    break
+            _EMBEDDED[ga] = found
+        ids |= _EMBEDDED[ga]
     return ids
 
 
