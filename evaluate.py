@@ -1,9 +1,9 @@
-"""Score sdklens on the synthetic APKs that bench/build.py made.
+"""Score sdklens on the synthetic APKs that build.py made.
 
-  python bench/evaluate.py scan       # sdklens batch over apks/ -> results/
-  python bench/evaluate.py source     # scans with a synthetic gradle.lockfile (binary+source)
-  python bench/evaluate.py exodus     # Exodus-style class-regex detection (needs trackers.json)
-  python bench/evaluate.py report     # tables -> results/summary.json and results/tables.md
+  python evaluate.py scan       # sdklens batch over apks/ -> results/
+  python evaluate.py source     # scans with a synthetic gradle.lockfile (binary+source)
+  python evaluate.py exodus     # Exodus-style class-regex detection (needs trackers.json)
+  python evaluate.py report     # tables -> results/summary.json and results/tables.md
 
 Ground truth per APK (truth.json):
 - declared: the SDKs the app was built with (its `sdks`), each called from app code;
@@ -29,11 +29,14 @@ import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from sdklens.registry import default_root
+
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("SDKLENS_BENCH", Path.home() / "sdklens-bench"))
 APKS = ROOT / "apks"
 RESULTS = ROOT / "results"
-REGISTRY = HERE.parent / "src" / "sdklens" / "registry" / "data" / "sdks"
+# The registry of the installed sdklens; SDKLENS_REGISTRY points at another registry folder.
+REGISTRY = Path(os.environ.get("SDKLENS_REGISTRY", default_root())) / "sdks"
 SDKLENS = [sys.executable, "-m", "sdklens"]
 LEVELS = ("high", "medium", "low")
 

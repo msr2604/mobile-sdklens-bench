@@ -6,20 +6,24 @@ pub / npm). Findings outside that set are listed for manual review; declared SDK
 found are listed as misses. Gradle transitive dependencies are not in the corpus truth, so a
 finding may be correct and still unexpected; each is checked by hand in docs/accuracy.md.
 
-  python bench/fdroid_eval.py [CORPUS]     # default ~/sdklens-corpus
+  python fdroid_eval.py [CORPUS]     # default ~/sdklens-corpus
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
 
+from sdklens.registry import default_root
+
 HERE = Path(__file__).resolve().parent
-REGISTRY = HERE.parent / "src" / "sdklens" / "registry" / "data" / "sdks"
+# The registry of the installed sdklens; SDKLENS_REGISTRY points at another registry folder.
+REGISTRY = Path(os.environ.get("SDKLENS_REGISTRY", default_root())) / "sdks"
 
 
 def names_to_ids() -> dict[str, str]:

@@ -1,22 +1,22 @@
 """Build synthetic test APKs that contain known SDKs, without Gradle.
 
 Steps for one APK:
-1. resolve the SDK coordinates and their runtime dependencies (bench/resolve.py), highest
+1. resolve the SDK coordinates and their runtime dependencies (resolve.py), highest
    version wins across SDKs, as in Gradle;
-2. write a tiny app: a MainActivity that calls each SDK's `init` snippet (bench/sdks.toml);
+2. write a tiny app: a MainActivity that calls each SDK's `init` snippet (sdks.toml);
    compile it with javac against android.jar and the SDK jars;
-3. merge the AAR manifests into the app manifest (bench/manifest.py), link it with aapt2;
+3. merge the AAR manifests into the app manifest (manifest.py), link it with aapt2;
 4. dex the app and library classes: D8 (no shrinking) or R8 (`--release`, full mode) with the
-   libraries' consumer rules, aapt2's manifest keep rules and bench/proguard-defaults.pro;
+   libraries' consumer rules, aapt2's manifest keep rules and proguard-defaults.pro;
 5. add native libraries (arm64-v8a), assets and Java resources (META-INF/*.version and the
    like), zipalign and sign with a throwaway debug key.
 
 Library Android resources (res/) are NOT compiled; manifest attributes that point to library
-resources are dropped. See bench/README.md, "Limits".
+resources are dropped. See README.md, "Limits".
 
 Usage:
-  python bench/build.py fetch                 # resolve + download every SDK in sdks.toml
-  python bench/build.py build [--only ID ...] [--jobs N]
+  python build.py fetch                 # resolve + download every SDK in sdks.toml
+  python build.py build [--only ID ...] [--jobs N]
 The output goes to $SDKLENS_BENCH (default ~/sdklens-bench): apks/*.apk and truth.json.
 """
 
@@ -37,6 +37,8 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from sdklens.registry import default_root
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from manifest import merge_manifests  # noqa: E402
@@ -52,7 +54,8 @@ ANDROID_JAR = SDK_HOME / "platforms" / "android-35" / "android.jar"
 R8_VERSION = "9.5.34"
 R8_JAR = ROOT / "tools" / f"r8-{R8_VERSION}.jar"
 KEYSTORE = ROOT / "tools" / "debug.keystore"
-REGISTRY = HERE.parent / "src" / "sdklens" / "registry" / "data" / "sdks"
+# The registry of the installed sdklens; SDKLENS_REGISTRY points at another registry folder.
+REGISTRY = Path(os.environ.get("SDKLENS_REGISTRY", default_root())) / "sdks"
 SEED = 2026
 R8AGG_SUBSET = 18
 MIN_API = 24

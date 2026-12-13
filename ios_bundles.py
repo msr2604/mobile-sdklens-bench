@@ -7,7 +7,7 @@ code. It measures only what sdklens reads from embedded framework bundles: the f
 name, its Info.plist (bundle id, version), the Objective-C/Swift class names in the
 framework's own binary, and its privacy manifest.
 
-  python bench/ios_bundles.py           # download, assemble, scan, print a table
+  python ios_bundles.py           # download, assemble, scan, print a table
 """
 
 from __future__ import annotations

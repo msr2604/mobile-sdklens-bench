@@ -2,7 +2,10 @@
 
 Synthetic Android apps that contain known commercial SDKs at pinned versions, built without
 Gradle, then scanned by sdklens. The F-Droid corpus cannot measure this: it has no ad SDKs and
-no CN/RU SDKs. Results and their reading are in [docs/accuracy.md](../docs/accuracy.md).
+no CN/RU SDKs. Results and their reading are in sdklens's
+[docs/accuracy.md](https://github.com/msr2604/mobile-sdklens/blob/main/docs/accuracy.md).
+This repository was split out of [sdklens](https://github.com/msr2604/mobile-sdklens) with its
+history.
 
 Nothing downloaded or built is stored in this repository. Everything goes to
 `$SDKLENS_BENCH` (default `~/sdklens-bench`).
@@ -23,7 +26,9 @@ Nothing downloaded or built is stored in this repository. Everything goes to
 
 ## Requirements
 
-- Python 3.12+ with sdklens installed (the repository's `.venv`).
+- Python 3.12+ with sdklens installed (`pip install -e ../mobile-sdklens` from a checkout).
+  The scripts read the registry of the installed sdklens; `SDKLENS_REGISTRY` points at
+  another registry folder.
 - A JDK (`javac`, `java`, `keytool`).
 - Android SDK: `platforms/android-35/android.jar`, `build-tools/36.0.0` (`aapt2`, `zipalign`,
   `apksigner`). `ANDROID_HOME` overrides `~/Library/Android/sdk`.
@@ -33,15 +38,15 @@ Nothing downloaded or built is stored in this repository. Everything goes to
 ## Run
 
 ```sh
-python bench/build.py fetch            # ~310 MB of AAR/JAR files for the SDKs in sdks.toml
-python bench/build.py probe            # every init snippet should say "ok"
-python bench/build.py build --jobs 2   # ~180 APKs, a few hours on a laptop (R8 dominates)
-python bench/evaluate.py scan
-python bench/evaluate.py source
-python bench/evaluate.py exodus        # needs $SDKLENS_BENCH/exodus/trackers.json (see below)
-python bench/evaluate.py report        # results/tables.md, results/summary.json, results/rows.json
-python bench/ios_bundles.py
-python bench/fdroid_eval.py ~/sdklens-corpus
+python build.py fetch            # ~310 MB of AAR/JAR files for the SDKs in sdks.toml
+python build.py probe            # every init snippet should say "ok"
+python build.py build --jobs 2   # ~180 APKs, a few hours on a laptop (R8 dominates)
+python evaluate.py scan
+python evaluate.py source
+python evaluate.py exodus        # needs $SDKLENS_BENCH/exodus/trackers.json (see below)
+python evaluate.py report        # results/tables.md, results/summary.json, results/rows.json
+python ios_bundles.py
+python fdroid_eval.py ~/sdklens-corpus
 ```
 
 The `exodus` step compares sdklens with Exodus-style detection. Download Exodus Privacy's
@@ -108,7 +113,7 @@ The evaluator counts, per APK:
   so after R8 they are a lower bound on what sdklens has to work with.
 - Library Android resources are not compiled. Manifest attributes pointing at library
   resources are dropped, and no R classes are generated (R8 runs with `-ignorewarnings`).
-- `bench/resolve.py` reads POMs, not Gradle module metadata. Kotlin Multiplatform modules whose
+- `resolve.py` reads POMs, not Gradle module metadata. Kotlin Multiplatform modules whose
   JVM jar is empty (okhttp 5) are not resolved to their Android variant.
 - The manifest merger is not AGP's: no `tools:replace`/`tools:node` merge rules beyond
   `remove`, no placeholders other than `${applicationId}`.

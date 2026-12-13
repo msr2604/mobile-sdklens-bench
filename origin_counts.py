@@ -1,14 +1,14 @@
 """Count, for the benchmark SDKs, where a DOJ-listed country appears in the registry.
 
-For each SDK in bench/sdks.toml:
+For each SDK in sdks.toml:
   anywhere: a country fact (any entity, date, confidence or source) names a country on the DOJ
             list (28 CFR 202.601);
-  status:   a default owner-chain rule (sdklens.core.ownership) picks such a country from
+  status:   a default owner-chain rule (sdklens.core) picks such a country from
             counting facts, which is what makes the origin report's status "on a chosen list".
 Prints the registry version, the two counts, and the SDKs in `anywhere` but not in `status`,
 with the kinds of facts that hold the country there.
 
-  .venv/bin/python bench/origin_counts.py
+  .venv/bin/python origin_counts.py
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-from sdklens.core.ownership import COUNTRIES, DEFAULT_RULES, counts, ownership
-from sdklens.registry.loader import load
+from sdklens.core import COUNTRIES, DEFAULT_RULES, counts, ownership
+from sdklens.registry import load
 from sdklens.registry.schema import COUNTRY_FIELDS
 
 LIST_ID = "doj_28cfr202_601"
