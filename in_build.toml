@@ -1,0 +1,89 @@
+# SDKs that other SDKs bring into an app: the reviewed part of the ground truth.
+#
+# The apps' own SDKs are in sdks.toml. This file lists the other SDKs that can be in an app
+# without being asked for. It is written by hand from the pinned files and never read from the
+# sdklens registry, so a wrong registry entry shows up as a false positive.
+#
+# `artifact` is a Maven group:artifact. With no `package`, the artifact is the SDK itself. With
+# `package`, the artifact carries a copy of the SDK's classes in that Java package; evaluate.py
+# checks that the classes are really there. Negative and decoy apps never use this file.
+#
+# Reviewed 2026-12-23 against the versions in artifacts.lock.json.
+
+[[sdk]]
+id = "firebase_messaging"
+artifact = "com.google.firebase:firebase-messaging"
+
+[[sdk]]
+id = "google_ads_identifier"
+artifact = "com.google.android.gms:play-services-ads-identifier"
+
+[[sdk]]
+id = "google_sign_in"
+artifact = "com.google.android.gms:play-services-auth"
+
+[[sdk]]
+id = "google_ump"
+artifact = "com.google.android.ump:user-messaging-platform"
+
+[[sdk]]
+id = "mytracker"
+artifact = "com.my.tracker:mytracker-sdk"
+
+[[sdk]]
+id = "play_integrity"
+artifact = "com.google.android.play:integrity"
+
+[[sdk]]
+id = "tiktok_business_sdk"
+artifact = "com.pangle.global:tiktok-business-android-sdk-comp"
+
+[[sdk]]
+id = "yandex_appmetrica"
+artifact = "io.appmetrica.analytics:analytics"
+
+[[sdk]]
+id = "yandex_varioqub"
+artifact = "com.yandex.varioqub:appmetrica-adapter"
+
+# IAB Open Measurement. DT FairBid brings it as an artifact of its own; the other ad SDKs ship
+# a copy, in a package named after the partner.
+
+[[sdk]]
+id = "iab_open_measurement"
+artifact = "com.fyber.omsdk:om-sdk"
+
+[[sdk]]
+id = "iab_open_measurement"
+artifact = "com.applovin:applovin-sdk"
+package = "com.iab.omid.library.applovin"
+
+[[sdk]]
+id = "iab_open_measurement"
+artifact = "com.mbridge.msdk.oversea:mbridge_android_sdk"
+package = "com.iab.omid.library.mmadbridge"
+
+[[sdk]]
+id = "iab_open_measurement"
+artifact = "com.my.target:mytarget-sdk"
+package = "com.iab.omid.library.corpmailru"
+
+[[sdk]]
+id = "iab_open_measurement"
+artifact = "com.pangle.global:pag-sdk-ad"
+package = "com.iab.omid.library.bytedance2"
+
+[[sdk]]
+id = "iab_open_measurement"
+artifact = "com.unity3d.ads-mediation:mediation-sdk"
+package = "com.iab.omid.library.ironsrc"
+
+[[sdk]]
+id = "iab_open_measurement"
+artifact = "com.unity3d.ads:unity-ads"
+package = "com.iab.omid.library.unity3d"
+
+[[sdk]]
+id = "iab_open_measurement"
+artifact = "com.vungle:vungle-ads"
+package = "com.iab.omid.library.vungle"

@@ -1,10 +1,11 @@
-"""False-positive control on the local F-Droid corpus (31 FOSS apps; see the corpus README).
+"""False-positive control on a local corpus of 31 F-Droid apps, which is not published.
 
 For each app, the expected registry SDKs are those whose `lockfile_names` match a declared
 dependency that ships (scope runtime or transitive, not removed by the F-Droid recipe, maven /
 pub / npm). Findings outside that set are listed for manual review; declared SDKs that were not
 found are listed as misses. Gradle transitive dependencies are not in the corpus truth, so a
-finding may be correct and still unexpected; each is checked by hand in docs/accuracy.md.
+finding may be correct and still unexpected; each is checked by hand
+(sdklens docs/accuracy-details.md).
 
   python fdroid_eval.py [CORPUS]     # default ~/sdklens-corpus
 """
@@ -12,18 +13,16 @@ finding may be correct and still unexpected; each is checked by hand in docs/acc
 from __future__ import annotations
 
 import json
-import os
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
 
-from sdklens.registry import default_root
+from common import REGISTRY_ROOT, ROOT, scan_args
 
-HERE = Path(__file__).resolve().parent
-# The registry of the installed sdklens; SDKLENS_REGISTRY points at another registry folder.
-REGISTRY = Path(os.environ.get("SDKLENS_REGISTRY", default_root())) / "sdks"
+REGISTRY = REGISTRY_ROOT / "sdks"
 
 
 def names_to_ids() -> dict[str, str]:
@@ -158,12 +157,16 @@ def framework_rows(corpus: Path, manifest: list, out: Path) -> None:
 
 def main():
     corpus = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / "sdklens-corpus"
-    out = Path.home() / "sdklens-bench" / "results" / "fdroid"
+    if not (corpus / "manifest.json").exists():
+        sys.exit(f"no corpus at {corpus}: this test needs a local corpus that is not published")
+    out = ROOT / "results" / "fdroid"
+    shutil.rmtree(out, ignore_errors=True)  # never score old scans
     out.mkdir(parents=True, exist_ok=True)
     manifest = json.loads((corpus / "manifest.json").read_text())
     table = names_to_ids()
     rows, tp, fn, unexpected = [], 0, 0, 0
     levels: dict[str, int] = {}
+    errors = 0
     for app in manifest:
         dest = out / f"{app['package']}.json"
         if not dest.exists():
@@ -173,8 +176,7 @@ def main():
                     "-m",
                     "sdklens",
                     "scan",
-                    "--config",
-                    str(HERE / "scan-config.toml"),
+                    *scan_args(),
                     str(corpus / app["apk_path"]),
                     "-o",
                     str(dest),
@@ -183,8 +185,9 @@ def main():
                 text=True,
             )
             if r.returncode != 0:
+                errors += 1
                 rows.append(
-                    (app["package"], app["framework"], "SCAN ERROR", r.stderr[-200:], "", "")
+                    (app["package"], app["framework"], "SCAN ERROR", r.stderr[-200:], "", "", "")
                 )
                 continue
         doc = json.loads(dest.read_text())
@@ -234,9 +237,12 @@ def main():
         print("| " + " | ".join(r) + " |")
     framework_rows(corpus, manifest, out)
     print(
-        f"\napps {len(manifest)}; declared+found {tp}; declared not found {fn}; "
+        f"\napps scanned {len(manifest) - errors} of {len(manifest)}; declared+found {tp}; "
+        f"declared not found {fn}; "
         f"found not declared {unexpected}; levels {levels}"
     )
+    if errors:
+        sys.exit(f"{errors} scans failed: the totals above are not complete")
 
 
 if __name__ == "__main__":
