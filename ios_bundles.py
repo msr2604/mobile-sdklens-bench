@@ -13,89 +13,93 @@ framework's own binary, and its privacy manifest.
 from __future__ import annotations
 
 import json
-import os
 import plistlib
 import shutil
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-ROOT = Path(os.environ.get("SDKLENS_BENCH", Path.home() / "sdklens-bench")) / "ios"
+from common import ROOT as BENCH
+from common import pinned, scan_args
 
-# (registry id, version, url, frameworks to embed)
+ROOT = BENCH / "ios"
+
+# (registry id, version, url, SHA-256, frameworks to embed)
 SDKS = [
     (
         "appsflyer",
         "7.0.4",
         "https://github.com/AppsFlyerSDK/AppsFlyerFramework/releases/download/7.0.4/AppsFlyerLib-Dynamic.xcframework.zip",
+        "9d7a2d5e180ab7c59c6629be1b016138469f0cc1c5eb326f1aec321bfaa4d2c2",
         ["AppsFlyerLib"],
     ),
     (
         "adjust",
         "5.8.2",
         "https://github.com/adjust/ios_sdk/releases/download/v5.8.2/AdjustSdk-iOS-Dynamic-5.8.2.framework.zip",
+        "64d6de6229f083d4ff6df4f46c515be76d82c3cfb59950d0c63ea62ae03ff954",
         ["AdjustSdk"],
     ),
     (
         "facebook_sdk",
         "19.0.1",
         "https://github.com/meta/facebook-ios-sdk/releases/download/v19.0.1/FBSDKCoreKit-Dynamic_XCFramework.zip",
+        "6c7c3792b914e54aa22ae5bf03d6041aa4e32df49819d8e77a157e5ff0f9bcd7",
         ["FBSDKCoreKit"],
     ),
     (
         "facebook_sdk",
         "19.0.1",
         "https://github.com/meta/facebook-ios-sdk/releases/download/v19.0.1/FBSDKCoreKit_Basics-Dynamic_XCFramework.zip",
+        "10d8c6e5d1b59e31bc741fa9953911bd478500f3c80d491302c466ff7e2a5204",
         ["FBSDKCoreKit_Basics"],
     ),
     (
         "facebook_sdk",
         "19.0.1",
         "https://github.com/meta/facebook-ios-sdk/releases/download/v19.0.1/FBAEMKit-Dynamic_XCFramework.zip",
+        "7fa685b258fbde85b2e381f654627d1f64b6d08f298d56d65f655eee0fce2a81",
         ["FBAEMKit"],
     ),
     (
         "bugsnag",
         "7.1.0",
         "https://github.com/bugsnag/bugsnag-cocoa/releases/download/v7.1.0/Bugsnag.xcframework.zip",
+        "131a64d6780ed9adccd7f138ba581130a8e6e429bf41225c5fedbf2011749911",
         ["Bugsnag"],
     ),
     (
         "onesignal",
         "5.8.1",
         "https://github.com/OneSignal/OneSignal-iOS-SDK/releases/download/5.8.1/OneSignalCore.xcframework.zip",
+        "a9d71b6f23f01ed21fde79f8019efb28d9a79a2ff3b78e89aaeb4af6fe772643",
         ["OneSignalCore"],
     ),
     (
         "onesignal",
         "5.8.1",
         "https://github.com/OneSignal/OneSignal-iOS-SDK/releases/download/5.8.1/OneSignalFramework.xcframework.zip",
+        "fa4be464c4ad2da152a8f4e782c2374b8c18870a0f3946559c03e626360e6066",
         ["OneSignalFramework"],
     ),
 ]
 
 
-def fetch(url: str) -> Path:
-    dest = ROOT / "dl" / url.rsplit("/", 1)[1]
-    if not dest.exists():
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        req = urllib.request.Request(url, headers={"User-Agent": "sdklens-bench/0.1"})
-        with urllib.request.urlopen(req, timeout=300) as r:
-            tmp = dest.with_suffix(".part")
-            tmp.write_bytes(r.read())
-            tmp.rename(dest)
-    return dest
+def fetch(url: str, digest: str) -> Path:
+    return pinned(url, digest, ROOT / "dl" / url.rsplit("/", 1)[1])
 
 
 def device_framework(zip_path: Path, name: str) -> Path | None:
     """Unzip and return the iOS device (arm64, not simulator) slice of NAME.framework."""
     out = ROOT / "unzipped" / zip_path.stem
     if not out.exists():
-        out.mkdir(parents=True)
+        # unpack beside it and rename, so a failed unzip is not taken for a finished one
+        tmp = out.with_name(out.name + ".part")
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
         # `unzip` keeps the symlinks some framework zips carry
-        subprocess.run(["unzip", "-q", str(zip_path), "-d", str(out)], check=True)
+        subprocess.run(["unzip", "-q", str(zip_path), "-d", str(tmp)], check=True)
+        tmp.rename(out)
     cands = [p for p in out.rglob(f"{name}.framework") if p.is_dir()]
     dev = [
         p
@@ -137,8 +141,7 @@ def scan(app: Path) -> dict:
             "-m",
             "sdklens",
             "scan",
-            "--config",
-            str(HERE / "scan-config.toml"),
+            *scan_args(),
             str(app),
         ],
         capture_output=True,
@@ -152,13 +155,12 @@ def scan(app: Path) -> dict:
 def main():
     by_sdk: dict[str, list[Path]] = {}
     versions = {}
-    for sid, ver, url, names in SDKS:
-        z = fetch(url)
+    for sid, ver, url, digest, names in SDKS:
+        z = fetch(url, digest)
         for n in names:
             fw = device_framework(z, n)
             if fw is None:
-                print(f"no {n}.framework in {z.name}")
-                continue
+                sys.exit(f"no {n}.framework in {z.name}")
             by_sdk.setdefault(sid, []).append(fw)
         versions[sid] = ver
     rows = []
@@ -196,6 +198,8 @@ def main():
     print("|---|---|---|---|---|---|")
     for r in rows:
         print("| " + " | ".join(str(x) for x in r) + " |")
+    if any("error" in doc for doc in results.values()):
+        sys.exit("some scans failed")
 
 
 if __name__ == "__main__":

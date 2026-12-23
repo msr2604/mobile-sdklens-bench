@@ -8,26 +8,27 @@ For each SDK in sdks.toml:
 Prints the registry version, the two counts, and the SDKs in `anywhere` but not in `status`,
 with the kinds of facts that hold the country there.
 
-  .venv/bin/python origin_counts.py
+  python origin_counts.py
 """
 
 from __future__ import annotations
 
 import tomllib
-from pathlib import Path
 
 from sdklens.core import COUNTRIES, DEFAULT_RULES, counts, ownership
 from sdklens.registry import load
 from sdklens.registry.schema import COUNTRY_FIELDS
 
+from common import HERE, REGISTRY_ROOT
+
 LIST_ID = "doj_28cfr202_601"
 
 
 def main() -> None:
-    registry = load()
+    registry = load(REGISTRY_ROOT)
     listed = set(next(c for c in registry.country_lists if c.id == LIST_ID).countries)
     ids = [s["id"] for s in tomllib.loads(
-        (Path(__file__).parent / "sdks.toml").read_text())["sdk"]]  # fmt: skip
+        (HERE / "sdks.toml").read_text())["sdk"]]  # fmt: skip
     by_id = {s.id: s for s in registry.sdks}
     anywhere, status, other = [], [], {}
     for sdk_id in ids:

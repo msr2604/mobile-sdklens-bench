@@ -1,0 +1,13 @@
+mobile-sdklens-bench
+Copyright 2026 Mayuresh Raut
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository holds no SDK files. Its scripts download them from the vendors' own public
+repositories, and each file stays under its vendor's terms. Read those terms before you use the
+files, and do not redistribute the files or the test apps built from them.
+
+An SDK is listed here because sdklens knows it and its files can be downloaded. That says
+nothing about how the SDK behaves. This project is not affiliated with or endorsed by any SDK
+vendor, Exodus Privacy, F-Droid or Google. Product and company names are trademarks of their
+owners.

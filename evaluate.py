@@ -7,23 +7,26 @@
 
 Ground truth per APK (truth.json):
 - declared: the SDKs the app was built with (its `sdks`), each called from app code;
-- transitive: other registry SDKs whose Maven coordinates are in the resolved dependency
-  closure (for example play-services-ads brings user-messaging-platform), or whose classes are
-  compiled into a resolved artifact under the other SDK's own package (ad SDKs ship IAB Open
-  Measurement as com.iab.omid.library.<partner>). They are in the build, but R8 may remove them
-  when the app does not use them, so they count neither as false positives when found nor as
-  misses when not found; their detection rate is reported apart.
-A finding outside declared+transitive is a false positive.
+- transitive: SDKs that the declared ones bring along, listed by hand in in_build.toml. They
+  are in the build, but R8 may remove them when the app does not use them, so they count neither
+  as false positives when found nor as misses when not found; their detection rate is reported
+  apart.
+A finding outside declared+transitive is a false positive. The sdklens registry is never asked
+what is in an app.
+
+`report` stops when an app is missing or when scans were made with different versions of
+sdklens or its registry, because the rates would be wrong.
 """
 
 from __future__ import annotations
 
 import argparse
+import functools
 import io
 import json
 import math
-import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -32,14 +35,13 @@ import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from sdklens.registry import default_root
+from sdklens.registry import load
 
-HERE = Path(__file__).resolve().parent
-ROOT = Path(os.environ.get("SDKLENS_BENCH", Path.home() / "sdklens-bench"))
+import build
+from common import HERE, REGISTRY_ROOT, ROOT, BenchError, scan_args, sha256
+
 APKS = ROOT / "apks"
 RESULTS = ROOT / "results"
-# The registry of the installed sdklens; SDKLENS_REGISTRY points at another registry folder.
-REGISTRY = Path(os.environ.get("SDKLENS_REGISTRY", default_root())) / "sdks"
 SDKLENS = [sys.executable, "-m", "sdklens"]
 LEVELS = ("high", "medium", "low")
 
@@ -106,6 +108,10 @@ EXODUS_NAMES = {
     "google_ump": [],
     "google_ads_identifier": [],
 }
+# Checked 2026-12-23 in the tracker list dated 2026-11-06: its signatures for these SDKs name
+# older packages (com.yandex.metrica, com.vungle.publisher and .warren, com.appboy,
+# com.kochava.base) than the versions built here use.
+EXODUS_OLD_PACKAGES = {"yandex_appmetrica", "liftoff_vungle", "braze", "kochava"}
 
 
 # ---------------------------------------------------------------------- helpers
@@ -126,42 +132,8 @@ def fmt_p(k: int, n: int) -> str:
     return f"{k}/{n} = {k / n:.3f} [{lo:.2f}, {hi:.2f}]"
 
 
-def maven_owners() -> list[tuple[str, str, str]]:
-    """(group, artifact or '*', sdk id) for every registry maven lockfile name."""
-    out = []
-    for f in sorted(REGISTRY.glob("*.toml")):
-        d = tomllib.loads(f.read_text())
-        for n in d.get("signals", {}).get("lockfile_names", []):
-            if n.startswith("maven:"):
-                g, _, a = n[6:].partition(":")
-                out.append((g, a or "*", d["id"]))
-    return out
-
-
-def transitive_ids(resolved: dict[str, str], owners) -> set[str]:
-    ids = set()
-    for ga in resolved:
-        g, a = ga.split(":")
-        for og, oa, sid in owners:
-            if og == g and (oa in ("*", a)):
-                ids.add(sid)
-    return ids | embedded_ids(resolved)
-
-
-def registry_packages() -> list[tuple[str, str]]:
-    """(package prefix with slashes and a trailing slash, sdk id) for every registry SDK."""
-    out = []
-    for f in sorted(REGISTRY.glob("*.toml")):
-        d = tomllib.loads(f.read_text())
-        for prefix in d.get("signals", {}).get("android_packages", []):
-            out.append((prefix.replace(".", "/") + "/", d["id"]))
-    return out
-
-
-_EMBEDDED: dict[str, set[str]] = {}
-# A handful of classes under a prefix is a small helper library that shares it
-# (play-services-ads-identifier has 5 under com.google.android.gms.ads), not the SDK compiled in.
-MIN_EMBEDDED_CLASSES = 20
+def in_build_table() -> list[dict]:
+    return tomllib.loads((HERE / "in_build.toml").read_text())["sdk"]
 
 
 def _class_names(path: Path) -> list[str]:
@@ -177,28 +149,36 @@ def _class_names(path: Path) -> list[str]:
     return names
 
 
-def embedded_ids(resolved: dict[str, str]) -> set[str]:
-    """Registry SDKs whose classes a resolved artifact carries in its own files."""
-    packages = registry_packages()
-    ids: set[str] = set()
-    for ga, version in resolved.items():
-        if ga not in _EMBEDDED:
-            g, a = ga.split(":")
-            folder = ROOT / "m2" / g.replace(".", "/") / a / version
-            found: set[str] = set()
-            for ext in (".aar", ".jar"):
-                path = folder / f"{a}-{version}{ext}"
-                if path.exists():
-                    names = _class_names(path)
-                    found = {
-                        sid
-                        for prefix, sid in packages
-                        if sum(n.startswith(prefix) for n in names) >= MIN_EMBEDDED_CLASSES
-                    }
-                    break
-            _EMBEDDED[ga] = found
-        ids |= _EMBEDDED[ga]
-    return ids
+@functools.cache
+def _has_package(ga: str, version: str, package: str) -> bool:
+    group, artifact = ga.split(":")
+    folder = ROOT / "m2" / group.replace(".", "/") / artifact / version
+    for ext in (".aar", ".jar"):
+        path = folder / f"{artifact}-{version}{ext}"
+        if path.exists():
+            prefix = package.replace(".", "/") + "/"
+            return any(n.startswith(prefix) for n in _class_names(path))
+    raise BenchError(f"{ga}:{version} is not in {ROOT / 'm2'}; run `build.py fetch`")
+
+
+def transitive_ids(truth: dict, table: list[dict]) -> tuple[set[str], set[str]]:
+    """SDKs in the app that it did not declare: (all of them, those only there as a copy
+    compiled into another SDK). Negative and decoy apps have none by construction."""
+    if truth.get("kind") not in ("single", "multi"):
+        return set(), set()
+    whole, copied = set(), set()
+    for row in table:
+        version = truth["resolved"].get(row["artifact"])
+        if version is None:
+            continue
+        if "package" not in row:
+            whole.add(row["id"])
+        elif _has_package(row["artifact"], version, row["package"]):
+            copied.add(row["id"])
+        else:
+            raise BenchError(f"in_build.toml: no {row['package']} in {row['artifact']}:{version}")
+    declared = {s["id"] for s in truth["sdks"]}
+    return (whole | copied) - declared, copied - whole - declared
 
 
 def load_truth() -> dict:
@@ -214,8 +194,10 @@ def load_scan(name: str, folder: Path = RESULTS / "apps") -> dict | None:
 
 # ---------------------------------------------------------------------- commands
 def cmd_scan(jobs: int):
+    # Always from scratch: it takes a minute, and an old result would be scored as a new one.
+    shutil.rmtree(RESULTS / "apps", ignore_errors=True)
     RESULTS.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
+    r = subprocess.run(
         SDKLENS
         + [
             "batch",
@@ -224,23 +206,24 @@ def cmd_scan(jobs: int):
             str(RESULTS),
             "--jobs",
             str(jobs),
-            "--resume",
-            "--config",
-            str(HERE / "scan-config.toml"),
+            *scan_args(),
         ],
         check=False,
     )
+    if r.returncode:
+        sys.exit(r.returncode)
 
 
 def cmd_source(jobs: int):
     """Scan single-SDK APKs together with a gradle.lockfile listing the resolved closure."""
     truth = load_truth()
     out = RESULTS / "source"
+    shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True, exist_ok=True)
     projects = ROOT / "projects"
     todo = []
     for name, t in sorted(truth.items()):
-        if t.get("kind") != "single" or t["variant"] == "r8agg":
+        if not in_source_test(t):
             continue
         proj = projects / name
         (proj / "app").mkdir(parents=True, exist_ok=True)
@@ -249,8 +232,7 @@ def cmd_source(jobs: int):
         lines.append("empty=")
         (proj / "app" / "gradle.lockfile").write_text("\n".join(lines) + "\n")
         dest = out / f"{name}.json"
-        if not dest.exists():
-            todo.append((name, proj, dest))
+        todo.append((name, proj, dest))
     from concurrent.futures import ThreadPoolExecutor
 
     def run(item):
@@ -259,8 +241,7 @@ def cmd_source(jobs: int):
             SDKLENS
             + [
                 "scan",
-                "--config",
-                str(HERE / "scan-config.toml"),
+                *scan_args(),
                 "--source",
                 str(proj),
                 str(APKS / f"{name}.apk"),
@@ -272,9 +253,14 @@ def cmd_source(jobs: int):
         )
         return name, r.returncode, r.stderr[-500:]
 
+    failed = 0
     with ThreadPoolExecutor(jobs) as ex:
         for name, rc, err in ex.map(run, todo):
+            failed += rc != 0
             print(("ok  " if rc == 0 else "FAIL") + f" {name} {'' if rc == 0 else err}", flush=True)
+
+    if failed:
+        sys.exit(f"{failed} scans failed")
 
 
 def dex_classes(apk: Path) -> list[str]:
@@ -308,7 +294,8 @@ def dex_classes(apk: Path) -> list[str]:
 
 def cmd_exodus():
     trackers_path = ROOT / "exodus" / "trackers.json"
-    data = json.loads(trackers_path.read_text())
+    raw = trackers_path.read_bytes()
+    data = json.loads(raw)
     trackers = (
         data["trackers"].values() if isinstance(data.get("trackers"), dict) else data["trackers"]
     )
@@ -329,7 +316,8 @@ def cmd_exodus():
         found = sorted({tn for tn, rx in compiled if rx.search(text)})
         res[name] = found
     (RESULTS / "exodus.json").write_text(json.dumps(res, indent=1))
-    (RESULTS / "exodus_names.json").write_text(json.dumps(sorted(n for n, _ in compiled)))
+    known = {"trackers_sha256": sha256(raw), "names": sorted(n for n, _ in compiled)}
+    (RESULTS / "exodus_names.json").write_text(json.dumps(known))
     print(f"exodus: {len(res)} apks, {len(compiled)} signatures")
 
 
@@ -338,19 +326,53 @@ def findings_of(doc: dict) -> dict[str, dict]:
     return {f["sdk_id"]: f for f in doc.get("findings", [])}
 
 
+def in_source_test(t: dict) -> bool:
+    return t.get("kind") == "single" and t["variant"] != "r8agg"
+
+
+def check_complete(what: str, expected, got) -> None:
+    """BenchError unless both hold the same apps: a dropped app would change every rate."""
+    missing, extra = sorted(set(expected) - set(got)), sorted(set(got) - set(expected))
+    if missing or extra:
+        raise BenchError(
+            f"{what}: {len(missing)} apps missing {missing[:5]}, "
+            f"{len(extra)} unexpected {extra[:5]}"
+        )
+
+
+def check_same_scanner(docs: dict[str, dict], registry_hash: str | None) -> str:
+    """The sdklens version all scans share; BenchError when they, or the registry, differ."""
+    seen = {(d["run"]["sdklens_version"], d["run"]["registry_content_hash"]) for d in docs.values()}
+    if len(seen) != 1:
+        raise BenchError(f"scans come from {len(seen)} different sdklens or registry versions")
+    version, content_hash = seen.pop()
+    if content_hash != registry_hash:
+        raise BenchError("scans were made with another registry than the installed one; scan again")
+    return version
+
+
 def cmd_report():
     truth = load_truth()
-    owners = maven_owners()
+    check_complete("build", [j["name"] for j in build.plan(build.load_config())], truth)
+    scans = {name: doc for name in truth if (doc := load_scan(name)) is not None}
+    check_complete("scan", truth, scans)
+    src_dir = RESULTS / "source"
+    sources = {p.stem: json.loads(p.read_text()) for p in src_dir.glob("*.json")}
+    if src_dir.exists():
+        check_complete("source", [n for n, t in truth.items() if in_source_test(t)], sources)
+    registry = load(REGISTRY_ROOT)
+    version = check_same_scanner(
+        scans | {f"source/{n}": d for n, d in sources.items()}, registry.content_hash
+    )
+    table_rows = in_build_table()
+    copied_found = 0
     rows = []  # one per (apk, sdk) pair, declared or found
-    missing_scans = []
     for name, t in sorted(truth.items()):
-        doc = load_scan(name)
-        if doc is None:
-            missing_scans.append(name)
-            continue
+        doc = scans[name]
         found = findings_of(doc)
         declared = {s["id"]: s for s in t["sdks"]}
-        trans = transitive_ids(t["resolved"], owners) - set(declared)
+        trans, copied = transitive_ids(t, table_rows)
+        copied_found += len(copied & set(found))
         renamed = doc.get("stats", {}).get("renamed_classes", 0)
         classes = doc.get("stats", {}).get("classes", 0) or 1
         base = {
@@ -405,10 +427,15 @@ def cmd_report():
 
     summary: dict = {
         "apks": len(truth),
-        "scanned": len(truth) - len(missing_scans),
-        "missing_scans": missing_scans,
+        "scanned": len(scans),
+        "sdklens": version,
+        "registry": registry.version,
+        "registry_content_hash": registry.content_hash,
     }
-    md: list[str] = []
+    md: list[str] = [
+        f"sdklens {version}, registry {registry.version} ({registry.content_hash}); "
+        f"{len(truth)} apps built, {len(scans)} scanned.\n"
+    ]
 
     def table(header, body):
         md.append("| " + " | ".join(header) + " |")
@@ -473,6 +500,27 @@ def cmd_report():
         )
         summary[f"level/{lvl}"] = {"n": len(sel), "correct": ok}
     table(["level", "findings", "precision [95% CI]", "by variant"], body)
+
+    md.append(
+        f"{copied_found} of these findings name an SDK that is only there as a copy inside "
+        "another SDK (in_build.toml, rows with `package`).\n"
+    )
+    summary["found_only_as_copy"] = copied_found
+
+    md.append("### Recall after R8, by SDK and by renamed classes\n")
+    shrunk = [r for r in rows if r["truth"] == "declared" and r["variant"] != "plain"]
+    by_sdk = defaultdict(list)
+    for r in shrunk:
+        by_sdk[r["sdk"]].append(r["found"])
+    body = [
+        ["SDKs found in at least one R8 app", fmt_p(sum(map(any, by_sdk.values())), len(by_sdk))],
+        ["SDKs found in every R8 app", fmt_p(sum(map(all, by_sdk.values())), len(by_sdk))],
+    ]
+    for lo, hi in ((0, 50), (50, 80), (80, 90), (90, 101)):
+        sel = [r["found"] for r in shrunk if lo <= r["renamed_pct"] < hi]
+        label = f"{lo}% to under {hi}%" if hi <= 100 else f"{lo}% or more"
+        body.append([f"declared SDKs, {label} of classes renamed", f"{sum(sel)}/{len(sel)}"])
+    table(["after R8", "found"], body)
 
     # transitive SDKs
     md.append("### SDKs pulled in transitively (in the build, not declared)\n")
@@ -591,9 +639,7 @@ def cmd_report():
     for name, t in sorted(truth.items()):
         if t.get("kind") not in ("negative", "decoy"):
             continue
-        doc = load_scan(name)
-        if doc is None:
-            continue
+        doc = scans[name]
         fs = [f"{f['sdk_id']} ({f['confidence']})" for f in doc["findings"]]
         decl = [s["id"] for s in t["sdks"]]
         body.append(
@@ -608,16 +654,14 @@ def cmd_report():
     table(["APK", "libraries", "declared SDKs", "decoy packages", "findings"], body)
 
     # source comparison
-    src_dir = RESULTS / "source"
-    if src_dir.exists():
+    if sources:
         md.append("### Binary + synthetic gradle.lockfile (single-SDK apps)\n")
         body = []
         stats = defaultdict(Counter)
         for name, t in sorted(truth.items()):
-            p = src_dir / f"{name}.json"
-            if not p.exists():
+            if name not in sources:
                 continue
-            doc = json.loads(p.read_text())
+            doc = sources[name]
             found = findings_of(doc)
             for s in t["sdks"]:
                 f = found.get(s["id"])
@@ -653,32 +697,35 @@ def cmd_report():
     ex_path = RESULTS / "exodus.json"
     if ex_path.exists():
         ex = json.loads(ex_path.read_text())
-        exodus_known = set(json.loads((RESULTS / "exodus_names.json").read_text()))
+        known = json.loads((RESULTS / "exodus_names.json").read_text())
+        exodus_known = set(known["names"])
+        check_complete("exodus", truth, ex)
+        summary["exodus_trackers_sha256"] = known["trackers_sha256"]
         md.append("### Exodus-style class-signature detection on the same APKs\n")
         body = []
-        for variant in ("plain", "r8", "r8agg"):
-            k_s = k_e = n = 0
-            for name, t in truth.items():
-                if (
-                    t["variant"] != variant
-                    or t.get("kind") not in ("single", "multi")
-                    or name not in ex
-                ):
-                    continue
-                doc = load_scan(name)
-                if doc is None:
-                    continue
-                found = findings_of(doc)
-                for s in t["sdks"]:
-                    names = [x for x in EXODUS_NAMES.get(s["id"], []) if x in exodus_known]
-                    if not names:
+        unmapped = set()
+        old_names = ", ".join(sorted(EXODUS_OLD_PACKAGES))
+        for label, skip in (("all", set()), ("without old signatures", EXODUS_OLD_PACKAGES)):
+            for variant in ("plain", "r8", "r8agg"):
+                k_s = k_e = n = 0
+                for name, t in truth.items():
+                    if t["variant"] != variant or t.get("kind") not in ("single", "multi"):
                         continue
-                    n += 1
-                    k_s += s["id"] in found
-                    k_e += any(x in ex[name] for x in names)
-            body.append([variant, n, fmt_p(k_s, n), fmt_p(k_e, n)])
+                    found = findings_of(scans[name])
+                    for s in t["sdks"]:
+                        names = [x for x in EXODUS_NAMES.get(s["id"], []) if x in exodus_known]
+                        if not names:
+                            unmapped.add(s["id"])
+                        if not names or s["id"] in skip:
+                            continue
+                        n += 1
+                        k_s += s["id"] in found
+                        k_e += any(x in ex[name] for x in names)
+                body.append([label, variant, n, fmt_p(k_s, n), fmt_p(k_e, n)])
+                summary[f"exodus/{label}/{variant}"] = {"n": n, "sdklens": k_s, "exodus": k_e}
         table(
             [
+                "SDKs",
                 "variant",
                 "declared SDKs with an Exodus tracker",
                 "sdklens recall",
@@ -686,13 +733,17 @@ def cmd_report():
             ],
             body,
         )
+        md.append(
+            f"Old signatures: the Exodus list names older packages for {old_names} than the "
+            f"versions built here use. Not compared, no tracker in the list: "
+            f"{', '.join(sorted(unmapped))}.\n"
+        )
         # trackers Exodus names in single-SDK apps beyond the SDKs in the build
         extra = Counter()
-        owners_all = maven_owners()
         for name, t in truth.items():
-            if t.get("kind") != "single" or name not in ex:
+            if t.get("kind") != "single":
                 continue
-            ok_ids = {s["id"] for s in t["sdks"]} | transitive_ids(t["resolved"], owners_all)
+            ok_ids = {s["id"] for s in t["sdks"]} | transitive_ids(t, table_rows)[0]
             ok_names = {x for i in ok_ids for x in EXODUS_NAMES.get(i, [])}
             for tracker in ex[name]:
                 if tracker not in ok_names:
@@ -731,12 +782,16 @@ def main():
     ap.add_argument("cmd", choices=["scan", "source", "exodus", "report"])
     ap.add_argument("--jobs", type=int, default=3)
     a = ap.parse_args()
-    {
+    commands = {
         "scan": lambda: cmd_scan(a.jobs),
         "source": lambda: cmd_source(a.jobs),
         "exodus": cmd_exodus,
         "report": cmd_report,
-    }[a.cmd]()
+    }
+    try:
+        commands[a.cmd]()
+    except BenchError as e:
+        sys.exit(f"error: {e}")
 
 
 if __name__ == "__main__":
