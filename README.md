@@ -148,6 +148,8 @@ transitive SDKs, so any finding there that was not declared is a false positive.
   so those classes are missing from the apps.
 - The SDKs are ones that public Maven repositories offer, at one version each. Most of the
   registry's SDKs have no test app.
+- Rebuilt apps are not always byte-identical: D8 writes one DEX file of some large apps
+  differently from run to run, with the same classes in it.
 - `resolve.py` reads POMs, not Gradle module metadata. Kotlin Multiplatform modules whose
   JVM jar is empty (okhttp 5) are not resolved to their Android variant.
 - The manifest merger is not AGP's: no `tools:replace`/`tools:node` merge rules beyond
