@@ -1,0 +1,710 @@
+{
+ "apks": 177,
+ "scanned": 177,
+ "sdklens": "0.1.1",
+ "registry": "2026.12.22",
+ "registry_content_hash": "sha256:c1b2fa0874fd988d8c1d0ed8b7c0cc58af16e263e0c6bbf94dc8a3c386306195",
+ "overall/single/plain": {
+  "tp": 54,
+  "fn": 0,
+  "fp": 0
+ },
+ "overall/single/r8": {
+  "tp": 51,
+  "fn": 3,
+  "fp": 0
+ },
+ "overall/single/r8agg": {
+  "tp": 17,
+  "fn": 1,
+  "fp": 0
+ },
+ "overall/single/all": {
+  "tp": 122,
+  "fn": 4,
+  "fp": 0
+ },
+ "overall/multi/plain": {
+  "tp": 94,
+  "fn": 0,
+  "fp": 0
+ },
+ "overall/multi/r8": {
+  "tp": 88,
+  "fn": 6,
+  "fp": 0
+ },
+ "overall/multi/all": {
+  "tp": 182,
+  "fn": 6,
+  "fp": 0
+ },
+ "overall/all/plain": {
+  "tp": 148,
+  "fn": 0,
+  "fp": 0
+ },
+ "overall/all/r8": {
+  "tp": 139,
+  "fn": 9,
+  "fp": 0
+ },
+ "overall/all/r8agg": {
+  "tp": 17,
+  "fn": 1,
+  "fp": 0
+ },
+ "overall/all/all": {
+  "tp": 304,
+  "fn": 10,
+  "fp": 0
+ },
+ "level/high": {
+  "n": 0,
+  "correct": 0
+ },
+ "level/medium": {
+  "n": 430,
+  "correct": 430
+ },
+ "level/low": {
+  "n": 0,
+  "correct": 0
+ },
+ "found_only_as_copy": 30,
+ "per_sdk": {
+  "adjust": [
+   "adjust",
+   "1/1 (M1)",
+   "1/1 (M1)",
+   "1/1 (M1)",
+   "class_prefix, manifest_component",
+   "0/3, 3 none",
+   "snippet"
+  ],
+  "airship": [
+   "airship",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "0/0",
+   "class_prefix, manifest_component, meta_data",
+   "0/6, 6 none",
+   "snippet"
+  ],
+  "alipay_sdk": [
+   "alipay_sdk",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "amplitude": [
+   "amplitude",
+   "1/1 (M1)",
+   "1/1 (M1)",
+   "1/1 (M1)",
+   "class_prefix",
+   "0/3, 3 none",
+   "snippet"
+  ],
+  "applovin": [
+   "applovin",
+   "4/4 (M4)",
+   "4/4 (M4)",
+   "1/1 (M1)",
+   "class_prefix, manifest_component, native_lib",
+   "0/9, 9 none",
+   "snippet"
+  ],
+  "appsflyer": [
+   "appsflyer",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "1/1 (M1)",
+   "class_prefix",
+   "0/7, 7 none",
+   "snippet"
+  ],
+  "baidu_location": [
+   "baidu_location",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "0/0",
+   "native_lib",
+   "0/6, 6 none",
+   "snippet"
+  ],
+  "branch": [
+   "branch",
+   "4/4 (M4)",
+   "0/4",
+   "0/1",
+   "-",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "braze": [
+   "braze",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/6, 6 none",
+   "snippet"
+  ],
+  "bugsnag": [
+   "bugsnag",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "1/1 (M1)",
+   "class_prefix, manifest_component, native_lib",
+   "0/5, 5 none",
+   "snippet"
+  ],
+  "bytedance_applog": [
+   "bytedance_applog",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "0/0",
+   "class_prefix, manifest_component, meta_data",
+   "0/6, 6 none",
+   "snippet"
+  ],
+  "chartboost": [
+   "chartboost",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/6, 6 none",
+   "snippet"
+  ],
+  "clevertap": [
+   "clevertap",
+   "6/6 (M6)",
+   "6/6 (M6)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/12, 12 none",
+   "snippet"
+  ],
+  "countly": [
+   "countly",
+   "4/4 (M4)",
+   "4/4 (M4)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/8, 8 none",
+   "snippet"
+  ],
+  "datadog_rum": [
+   "datadog_rum",
+   "4/4 (M4)",
+   "4/4 (M4)",
+   "1/1 (M1)",
+   "class_prefix, manifest_component",
+   "0/9, 9 none",
+   "snippet"
+  ],
+  "digital_turbine_fyber": [
+   "digital_turbine_fyber",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "0/0",
+   "class_prefix, manifest_component, maven_artifact",
+   "0/6, 6 none",
+   "snippet"
+  ],
+  "facebook_sdk": [
+   "facebook_sdk",
+   "1/1 (M1)",
+   "1/1 (M1)",
+   "1/1 (M1)",
+   "manifest_component",
+   "0/3, 3 none",
+   "snippet"
+  ],
+  "firebase_analytics": [
+   "firebase_analytics",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "1/1 (M1)",
+   "manifest_component, meta_data, version_file",
+   "5/5",
+   "snippet"
+  ],
+  "firebase_crashlytics": [
+   "firebase_crashlytics",
+   "1/1 (M1)",
+   "1/1 (M1)",
+   "1/1 (M1)",
+   "class_prefix, meta_data",
+   "0/3, 3 none",
+   "snippet"
+  ],
+  "flurry": [
+   "flurry",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/6, 6 none",
+   "snippet"
+  ],
+  "gaode_amap_location": [
+   "gaode_amap_location",
+   "2/2 (M2)",
+   "0/2",
+   "0/0",
+   "-",
+   "0/2, 2 none",
+   "snippet"
+  ],
+  "getui": [
+   "getui",
+   "5/5 (M5)",
+   "5/5 (M5)",
+   "0/0",
+   "class_prefix, manifest_component, meta_data",
+   "0/10, 10 none",
+   "snippet"
+  ],
+  "google_mobile_ads": [
+   "google_mobile_ads",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "1/1 (M1)",
+   "class_prefix, manifest_component, meta_data, version_file",
+   "7/7",
+   "snippet"
+  ],
+  "google_ump": [
+   "google_ump",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "1/1 (M1)",
+   "version_file",
+   "5/5",
+   "snippet"
+  ],
+  "heap": [
+   "heap",
+   "1/1 (M1)",
+   "1/1 (M1)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/2, 2 none",
+   "snippet"
+  ],
+  "huawei_hms_core": [
+   "huawei_hms_core",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "0/0",
+   "class_prefix, manifest_component, meta_data",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "inmobi": [
+   "inmobi",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/6, 6 none",
+   "snippet"
+  ],
+  "instabug": [
+   "instabug",
+   "6/6 (M6)",
+   "6/6 (M6)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/12, 12 none",
+   "snippet"
+  ],
+  "ironsource": [
+   "ironsource",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "1/1 (M1)",
+   "class_prefix, manifest_component, maven_artifact",
+   "0/7, 7 none",
+   "snippet"
+  ],
+  "jpush": [
+   "jpush",
+   "4/4 (M4)",
+   "4/4 (M4)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/8, 8 none",
+   "snippet"
+  ],
+  "kochava": [
+   "kochava",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "0/0",
+   "class_prefix",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "liftoff_vungle": [
+   "liftoff_vungle",
+   "4/4 (M4)",
+   "4/4 (M4)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/8, 8 none",
+   "snippet"
+  ],
+  "microsoft_app_center": [
+   "microsoft_app_center",
+   "5/5 (M5)",
+   "5/5 (M5)",
+   "0/0",
+   "class_prefix",
+   "0/10, 10 none",
+   "snippet"
+  ],
+  "microsoft_clarity": [
+   "microsoft_clarity",
+   "4/4 (M4)",
+   "4/4 (M4)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/8, 8 none",
+   "snippet"
+  ],
+  "mintegral": [
+   "mintegral",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "mixpanel": [
+   "mixpanel",
+   "2/2 (M2)",
+   "1/2 (M1)",
+   "1/1 (M1)",
+   "class_prefix",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "mytarget": [
+   "mytarget",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "mytracker": [
+   "mytracker",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "0/0",
+   "class_prefix",
+   "0/6, 6 none",
+   "snippet"
+  ],
+  "new_relic": [
+   "new_relic",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/6, 6 none",
+   "snippet"
+  ],
+  "onesignal": [
+   "onesignal",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "1/1 (M1)",
+   "class_prefix, manifest_component, meta_data",
+   "0/5, 5 none",
+   "snippet"
+  ],
+  "pangle": [
+   "pangle",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "0/0",
+   "class_prefix, manifest_component, maven_artifact",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "posthog": [
+   "posthog",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "0/0",
+   "class_prefix, maven_artifact",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "pushwoosh": [
+   "pushwoosh",
+   "4/4 (M4)",
+   "4/4 (M4)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/8, 8 none",
+   "snippet"
+  ],
+  "revenuecat": [
+   "revenuecat",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "0/0",
+   "class_prefix, manifest_component, meta_data",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "sensors_data": [
+   "sensors_data",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "0/0",
+   "class_prefix, manifest_component, meta_data",
+   "0/6, 6 none",
+   "snippet"
+  ],
+  "sentry": [
+   "sentry",
+   "2/2 (M2)",
+   "1/1 (M1)",
+   "1/1 (M1)",
+   "class_prefix, manifest_component, maven_artifact, native_lib",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "tencent_bugly": [
+   "tencent_bugly",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "0/0",
+   "class_prefix, native_lib",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "tencent_gdt": [
+   "tencent_gdt",
+   "3/3 (M3)",
+   "3/3 (M3)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/6, 6 none",
+   "snippet"
+  ],
+  "umeng": [
+   "umeng",
+   "2/2 (M2)",
+   "0/2",
+   "0/0",
+   "-",
+   "0/2, 2 none",
+   "snippet"
+  ],
+  "unity_ads": [
+   "unity_ads",
+   "1/1 (M1)",
+   "1/1 (M1)",
+   "1/1 (M1)",
+   "class_prefix, manifest_component, meta_data",
+   "0/3, 3 none",
+   "snippet"
+  ],
+  "vk_sdk": [
+   "vk_sdk",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "0/0",
+   "class_prefix, manifest_component",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "wechat_open_sdk": [
+   "wechat_open_sdk",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "0/0",
+   "class_prefix",
+   "0/4, 4 none",
+   "snippet"
+  ],
+  "yandex_appmetrica": [
+   "yandex_appmetrica",
+   "4/4 (M4)",
+   "4/4 (M4)",
+   "0/0",
+   "class_prefix, manifest_component, maven_artifact",
+   "0/8, 8 none",
+   "snippet"
+  ],
+  "yandex_mobile_ads": [
+   "yandex_mobile_ads",
+   "2/2 (M2)",
+   "2/2 (M2)",
+   "1/1 (M1)",
+   "class_prefix, manifest_component, maven_artifact",
+   "0/5, 5 none",
+   "snippet"
+  ]
+ },
+ "version": {
+  "found": 305,
+  "exact": 17,
+  "none": 288,
+  "wrong": 0
+ },
+ "false_positives": [],
+ "misses": [
+  {
+   "apk": "multi01-r8",
+   "sdk": "branch",
+   "init": "snippet",
+   "variant": "r8"
+  },
+  {
+   "apk": "multi02-r8",
+   "sdk": "gaode_amap_location",
+   "init": "snippet",
+   "variant": "r8"
+  },
+  {
+   "apk": "multi12-r8",
+   "sdk": "umeng",
+   "init": "snippet",
+   "variant": "r8"
+  },
+  {
+   "apk": "multi13-r8",
+   "sdk": "branch",
+   "init": "snippet",
+   "variant": "r8"
+  },
+  {
+   "apk": "multi16-r8",
+   "sdk": "branch",
+   "init": "snippet",
+   "variant": "r8"
+  },
+  {
+   "apk": "multi19-r8",
+   "sdk": "mixpanel",
+   "init": "snippet",
+   "variant": "r8"
+  },
+  {
+   "apk": "single-branch-r8",
+   "sdk": "branch",
+   "init": "snippet",
+   "variant": "r8"
+  },
+  {
+   "apk": "single-branch-r8agg",
+   "sdk": "branch",
+   "init": "snippet",
+   "variant": "r8agg"
+  },
+  {
+   "apk": "single-gaode_amap_location-r8",
+   "sdk": "gaode_amap_location",
+   "init": "snippet",
+   "variant": "r8"
+  },
+  {
+   "apk": "single-umeng-r8",
+   "sdk": "umeng",
+   "init": "snippet",
+   "variant": "r8"
+  }
+ ],
+ "source": {
+  "plain": {
+   "high": 54
+  },
+  "r8": {
+   "high": 51,
+   "only in source": 3
+  }
+ },
+ "exodus_trackers_sha256": "faf07f8ef88fd3de53db75520cec0ad3d22e34e1ee24a052a71273e3d26f2f45",
+ "exodus/all/plain": {
+  "n": 119,
+  "sdklens": 119,
+  "exodus": 106
+ },
+ "exodus/all/r8": {
+  "n": 119,
+  "sdklens": 110,
+  "exodus": 93
+ },
+ "exodus/all/r8agg": {
+  "n": 16,
+  "sdklens": 15,
+  "exodus": 14
+ },
+ "exodus/without old signatures/plain": {
+  "n": 106,
+  "sdklens": 106,
+  "exodus": 106
+ },
+ "exodus/without old signatures/r8": {
+  "n": 106,
+  "sdklens": 97,
+  "exodus": 93
+ },
+ "exodus/without old signatures/r8agg": {
+  "n": 16,
+  "sdklens": 15,
+  "exodus": 14
+ },
+ "exodus_extra": {
+  "bytedance_applog|Pangle": 2,
+  "google_mobile_ads|Google Firebase Analytics": 1,
+  "yandex_mobile_ads|AppMonet": 3
+ },
+ "exodus_negative_hits": {
+  "decoy-own-plain": [],
+  "decoy-prefix-plain": [
+   "Adjust",
+   "AppLovin (MAX and SparkLabs)",
+   "AppsFlyer",
+   "Bugsnag",
+   "Flurry",
+   "MixPanel",
+   "OneSignal",
+   "Sentry",
+   "myTarget"
+  ],
+  "decoy-prefix-sentry-plain": [
+   "Adjust",
+   "AppLovin (MAX and SparkLabs)",
+   "AppsFlyer",
+   "Bugsnag",
+   "Flurry",
+   "MixPanel",
+   "OneSignal",
+   "Sentry",
+   "myTarget"
+  ],
+  "neg-appcompat-plain": [],
+  "neg-appcompat-r8": [],
+  "neg-glide-plain": [],
+  "neg-glide-r8": [],
+  "neg-libs-plain": [],
+  "neg-libs-r8": [],
+  "neg-okhttp-plain": [],
+  "neg-okhttp-r8": []
+ }
+}
