@@ -15,7 +15,8 @@ Library Android resources (res/) are NOT compiled; manifest attributes that poin
 resources are dropped. See README.md, "Limits".
 
 Usage:
-  python build.py fetch                 # resolve + download every SDK in sdks.toml
+  python build.py fetch                 # download R8 and every SDK in sdks.toml
+  python build.py lock                  # pin new versions: rewrite artifacts.lock.json
   python build.py build [--only ID ...] [--jobs N]
 The output goes to $SDKLENS_BENCH (default ~/sdklens-bench): apks/*.apk and truth.json.
 """
@@ -37,25 +38,27 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from sdklens.registry import default_root
+from common import HERE, REGISTRY_ROOT, ROOT, BenchError, pinned
+from manifest import merge_manifests
+from resolve import Lock, Resolver
+from rules import write_rules
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-from manifest import merge_manifests  # noqa: E402
-from resolve import Resolver  # noqa: E402
-
-ROOT = Path(os.environ.get("SDKLENS_BENCH", Path.home() / "sdklens-bench"))
 M2 = ROOT / "m2"
 EXTRACT = ROOT / "extract"
 APKS = ROOT / "apks"
-SDK_HOME = Path(os.environ.get("ANDROID_HOME", Path.home() / "Library/Android/sdk"))
+_DEFAULT_SDK = "Library/Android/sdk" if sys.platform == "darwin" else "Android/Sdk"
+SDK_HOME = Path(os.environ.get("ANDROID_HOME", Path.home() / _DEFAULT_SDK))
 BUILD_TOOLS = SDK_HOME / "build-tools" / "36.0.0"
 ANDROID_JAR = SDK_HOME / "platforms" / "android-35" / "android.jar"
 R8_VERSION = "9.5.34"
 R8_JAR = ROOT / "tools" / f"r8-{R8_VERSION}.jar"
+R8_URL = (
+    f"https://dl.google.com/dl/android/maven2/com/android/tools/r8/{R8_VERSION}/r8-{R8_VERSION}.jar"
+)
+R8_SHA256 = "4707833a0187bc2715a0f7da0193954a27e411bfdf2f4ebdd320d35fdb630a35"
 KEYSTORE = ROOT / "tools" / "debug.keystore"
-# The registry of the installed sdklens; SDKLENS_REGISTRY points at another registry folder.
-REGISTRY = Path(os.environ.get("SDKLENS_REGISTRY", default_root())) / "sdks"
+REGISTRY = REGISTRY_ROOT / "sdks"
+LOCK_FILE = HERE / "artifacts.lock.json"
 SEED = 2026
 R8AGG_SUBSET = 18
 MIN_API = 24
@@ -93,12 +96,23 @@ def registry_prefixes() -> dict[str, list[str]]:
     return out
 
 
+_LOCK: Lock | None = None
+
+
+def lock() -> Lock:
+    global _LOCK
+    if _LOCK is None:
+        _LOCK = Lock(LOCK_FILE)
+    return _LOCK
+
+
 def resolver_for(repos: list[str]) -> Resolver:
-    order = []
-    for r in repos + ["google", "central"]:
+    """Google and Maven Central first, so a vendor's repository cannot answer for their files."""
+    order = ["google", "central"]
+    for r in repos:
         if r not in order:
             order.append(r)
-    return Resolver(M2, order, log=lambda *a: None)
+    return Resolver(M2, order, log=lambda *a: None, lock=lock())
 
 
 def split(coord: str) -> tuple[str, str, str]:
@@ -194,11 +208,14 @@ def fetch_closure(roots: list[dict], log=print) -> tuple[dict[str, str], list[Li
             repos.append(r["repo"])
     res = resolver_for(repos)
     chosen = res.resolve([split(r["coord"]) for r in roots])
+    root_names = {":".join(split(r["coord"])[:2]) for r in roots}
     libs = []
     for ga, v in sorted(chosen.items()):
         g, a = ga.split(":")
         p = res.artifact(g, a, v)
         if p is None:
+            if ga in root_names:
+                raise BenchError(f"no AAR or JAR for {ga}:{v}")
             continue
         libs.append(Library(ga, v, p))
     return chosen, libs
@@ -239,11 +256,18 @@ public final class {cls} {{
 def javac(src_dir: Path, out: Path, classpath: list[Path]) -> tuple[bool, str]:
     files = [str(p) for p in src_dir.rglob("*.java")]
     cp = os.pathsep.join([str(ANDROID_JAR)] + [str(p) for p in classpath])
+    # Without a processor path, javac looks for compiler plugins in the library jars and runs
+    # them, -proc:none or not. An empty folder there keeps downloaded code from running.
+    out.mkdir(parents=True, exist_ok=True)
+    no_plugins = out.with_name(out.name + "-no-plugins")
+    no_plugins.mkdir(exist_ok=True)
     r = subprocess.run(
         [
             "javac",
             "-nowarn",
             "-proc:none",
+            "-processorpath",
+            str(no_plugins),
             "-source",
             "11",
             "-target",
@@ -273,6 +297,8 @@ def class_ref(sdk_id: str, prefixes: list[str], root_libs: list[Library]) -> str
                     if not n.endswith(".class") or "$" in n or n.startswith("META-INF"):
                         continue
                     cls = n[:-6].replace("/", ".")
+                    if not re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*", cls):
+                        continue  # the name goes into Java source
                     if prefixes and not any(cls == p or cls.startswith(p + ".") for p in prefixes):
                         continue
                     data = z.read(n)
@@ -351,20 +377,21 @@ SKIP_RES = re.compile(
 )
 
 
-def program_jar(work: Path, libs: list[Library]) -> tuple[Path, dict[str, bytes], list[Path]]:
+def program_jar(
+    work: Path, libs: list[Library]
+) -> tuple[Path, dict[str, bytes], list[tuple[str, str]]]:
     """One deduplicated jar of app + library classes (first definition wins), the Java
-    resources to package, and rule files embedded in the jars."""
+    resources to package, and the (source, text) of rules embedded in the jars."""
     out = work / "program.jar"
     seen: set[str] = set()
     resources: dict[str, bytes] = {}
-    rules: list[Path] = []
-    rules_dir = work / "jar-rules"
+    rules: list[tuple[str, str]] = []
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as zo:
         for p in sorted((work / "classes").rglob("*.class")):
             n = p.relative_to(work / "classes").as_posix()
             seen.add(n)
             zo.write(p, n)
-        for i, lib in enumerate(libs):
+        for lib in libs:
             for jar in lib.jars:
                 with zipfile.ZipFile(jar) as z:
                     names = z.namelist()
@@ -380,11 +407,8 @@ def program_jar(work: Path, libs: list[Library]) -> tuple[Path, dict[str, bytes]
                         for n in names
                         if n.startswith("META-INF/proguard/") and not n.endswith("/")
                     ]
-                    for j, n in enumerate(tools or pg):
-                        rp = rules_dir / f"{i}_{j}.pro"
-                        rp.parent.mkdir(parents=True, exist_ok=True)
-                        rp.write_bytes(z.read(n))
-                        rules.append(rp)
+                    for n in tools or pg:
+                        rules.append((f"{lib.ga} {n}", z.read(n).decode("utf-8", "replace")))
                     for n in names:
                         if n.endswith(".class"):
                             if (
@@ -582,10 +606,15 @@ def build_apk(
         if r.returncode != 0:
             raise RuntimeError(f"aapt2 link failed:\n{r.stderr[-3000:]}")
         prog, resources, jar_rules = program_jar(work, libs)
-        rules = (
-            [DEFAULT_RULES, aapt_rules]
-            + [c for lib in libs for c in lib.consumer_rules]
-            + jar_rules
+        rules = [DEFAULT_RULES] + write_rules(
+            work / "rules",
+            [("aapt2", aapt_rules.read_text())]
+            + [
+                (f"{lib.ga} {c.name}", c.read_text(encoding="utf-8", errors="replace"))
+                for lib in libs
+                for c in lib.consumer_rules
+            ]
+            + jar_rules,
         )
         dex_dir = dex(work, prog, variant, rules)
         package(work, out_apk, base_apk, dex_dir, libs, resources)
@@ -633,7 +662,7 @@ def plan(cfg: dict) -> list[dict]:
     jobs = []
     for i, s in enumerate(sdks):
         # aggressive R8 (-repackageclasses '' etc.) only for the first R8AGG_SUBSET SDKs: on
-        # those it gave the same findings as plain R8 for every SDK (docs/accuracy.md)
+        # those it gave the same findings as plain R8 for every SDK
         variants = ("plain", "r8", "r8agg") if i < R8AGG_SUBSET else ("plain", "r8")
         for v in variants:
             jobs.append(
@@ -719,9 +748,20 @@ def plan(cfg: dict) -> list[dict]:
     return jobs
 
 
+def root_sets(cfg: dict) -> list[list[dict]]:
+    """Each different set of root libraries that some app is built from."""
+    sets = {}
+    for j in plan(cfg):
+        roots = j["sdks"] + j["negatives"]
+        sets[tuple(r["id"] for r in roots)] = roots
+    for s in cfg["sdk"] + cfg["negative"]:
+        sets.setdefault((s["id"],), [s])
+    return [r for r in sets.values() if r]
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["fetch", "build", "plan", "probe"])
+    ap.add_argument("cmd", choices=["fetch", "lock", "build", "plan", "probe"])
     ap.add_argument("--only", nargs="*", help="job names (or substrings) to build")
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--force", action="store_true")
@@ -730,7 +770,18 @@ def main():
     for d in (M2, EXTRACT, APKS, ROOT / "work"):
         d.mkdir(parents=True, exist_ok=True)
 
+    if args.cmd == "lock":
+        global _LOCK
+        _LOCK = Lock(LOCK_FILE, updating=True)
+        for roots in root_sets(cfg):
+            fetch_closure(roots)
+        _LOCK.save()
+        n = len(_LOCK.files)
+        print(f"{LOCK_FILE.name}: {n} files, {len(_LOCK.ranges)} version ranges")
+        return
+
     if args.cmd == "fetch":
+        pinned(R8_URL, R8_SHA256, R8_JAR)
         report = {}
         for s in cfg["sdk"] + cfg["negative"]:
             try:
@@ -744,6 +795,8 @@ def main():
         m2 = sum(p.stat().st_size for p in M2.rglob("*") if p.is_file())
         print(f"m2 cache: {m2 / 1e6:.1f} MB")
         (ROOT / "fetch.json").write_text(json.dumps(report, indent=1))
+        if any("error" in r for r in report.values()):
+            sys.exit("fetch failed for some SDKs")
         return
 
     if args.cmd == "probe":
@@ -778,10 +831,13 @@ def main():
         return
     if args.only:
         jobs = [j for j in jobs if any(o == j["name"] or o in j["name"] for o in args.only)]
+    pinned(R8_URL, R8_SHA256, R8_JAR)
     ensure_keystore()
     prefixes = registry_prefixes()
     truth_path = ROOT / "truth.json"
     truth = json.loads(truth_path.read_text()) if truth_path.exists() else {}
+    planned = {j["name"] for j in plan(cfg)}
+    truth = {k: v for k, v in truth.items() if k in planned}
 
     def run(j):
         if not args.force and j["name"] in truth and (APKS / f"{j['name']}.apk").exists():
@@ -814,6 +870,8 @@ def main():
                 truth_path.write_text(json.dumps(truth, indent=1, sort_keys=True))
     (ROOT / "build_errors.json").write_text(json.dumps(errors, indent=1))
     print(f"built {len(truth)} total, {len(errors)} failed")
+    if errors:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

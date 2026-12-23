@@ -10,20 +10,26 @@ Rules (a simplified Gradle):
 - `[1.2.3]` means exactly 1.2.3; other ranges pick the newest version that fits.
 
 Everything is cached under <cache>/<group path>/<artifact>/<version>/.
+
+artifacts.lock.json pins the result: the SHA-256 of every file, the version each open range
+resolved to, and the paths no repository has. With a lock, a file that is not in it or whose
+bytes differ stops the run. A network failure always stops it; it is never read as "absent".
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
 import threading
 import time
 import urllib.error
-import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from common import BenchError, download, sha256
 
 REPOS = {
     "central": "https://repo1.maven.org/maven2",
@@ -35,8 +41,6 @@ REPOS = {
     "getui": "https://mvn.getui.com/nexus/content/repositories/releases",
     "applovin": "https://artifacts.applovin.com/android",
 }
-USER_AGENT = "sdklens-bench/0.1 (benchmark resolver)"
-
 
 _PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]*")
 
@@ -67,6 +71,29 @@ def is_stable(v: str) -> bool:
     return not re.search(r"(alpha|beta|rc|snapshot|dev|preview|eap|-m\d|milestone)", v, re.I)
 
 
+class Lock:
+    """The pinned files, ranges and absent paths. `updating` records instead of checking."""
+
+    def __init__(self, path: Path, updating: bool = False):
+        self.path, self.updating = path, updating
+        d = {} if updating else json.loads(path.read_text())
+        self.files: dict[str, str] = d.get("files", {})
+        self.ranges: dict[str, str] = d.get("ranges", {})
+        self.absent: set[str] = set(d.get("absent", []))
+        self.verified: set[str] = set()
+
+    def save(self) -> None:
+        d = {"files": self.files, "ranges": self.ranges, "absent": sorted(self.absent)}
+        self.path.write_text(json.dumps(d, indent=1, sort_keys=True) + "\n")
+
+    def check(self, rel: str, data: bytes) -> None:
+        if self.updating:
+            self.files[rel] = sha256(data)
+        elif self.files.get(rel) != sha256(data):
+            raise BenchError(f"SHA-256 differs from artifacts.lock.json: {rel}")
+        self.verified.add(rel)
+
+
 @dataclass
 class Dep:
     group: str
@@ -91,49 +118,69 @@ class Pom:
 
 
 class Resolver:
-    def __init__(self, cache: Path, repos: list[str] | None = None, log=print):
+    def __init__(
+        self, cache: Path, repos: list[str] | None = None, log=print, lock: Lock | None = None
+    ):
         self.cache = cache
+        self.lock = lock
         self.repos = [REPOS[r] for r in (repos or ["google", "central"])]
         self.poms: dict[tuple, Pom] = {}
         self.repo_of: dict[str, str] = {}
         self.log = log
-        self.downloaded_bytes = 0
 
     # ------------------------------------------------------------------ fetching
-    def _fetch(self, rel: str, dest: Path, ga: str | None = None) -> Path | None:
-        if dest.exists():
-            return dest if dest.stat().st_size > 0 else None
-        miss = dest.with_suffix(dest.suffix + ".missing")
-        if miss.exists():
-            return None
+    def _fetch(self, rel: str, dest: Path, ga: str | None = None, pin: bool = True) -> Path | None:
+        """The cached or downloaded file; None when no repository has it. BenchError when that
+        cannot be told (network failure) or the lock disagrees."""
+        lock = self.lock if pin else None
+        if lock:
+            if rel in lock.absent:
+                return None
+            if not lock.updating and rel not in lock.files:
+                raise BenchError(f"not in artifacts.lock.json (run `build.py lock`): {rel}")
+        if dest.exists() and dest.stat().st_size > 0:
+            if lock and rel not in lock.verified:
+                lock.check(rel, dest.read_bytes())
+            return dest
         repos = list(self.repos)
         if ga and ga in self.repo_of:
             repos.remove(self.repo_of[ga])
             repos.insert(0, self.repo_of[ga])
         for repo in repos:
-            url = f"{repo}/{rel}"
-            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-            for attempt in range(3):
-                try:
-                    with urllib.request.urlopen(req, timeout=60) as r:
-                        data = r.read()
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    tmp = dest.with_name(f"{dest.name}.{os.getpid()}.{threading.get_ident()}.part")
-                    tmp.write_bytes(data)
-                    os.replace(tmp, dest)
-                    self.downloaded_bytes += len(data)
-                    if ga:
-                        self.repo_of[ga] = repo
-                    return dest
-                except urllib.error.HTTPError as e:
-                    if e.code in (404, 403, 401, 400):
-                        break
-                    time.sleep(1 + attempt)
-                except (urllib.error.URLError, TimeoutError, ConnectionError):
-                    time.sleep(1 + attempt)
-        miss.parent.mkdir(parents=True, exist_ok=True)
-        miss.write_text("")
+            data = self._get(f"{repo}/{rel}")
+            if data is None:
+                continue
+            if lock:
+                lock.check(rel, data)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            tmp = dest.with_name(f"{dest.name}.{os.getpid()}.{threading.get_ident()}.part")
+            tmp.write_bytes(data)
+            os.replace(tmp, dest)
+            if ga:
+                self.repo_of[ga] = repo
+            return dest
+        if lock:
+            if not lock.updating:
+                raise BenchError(f"no repository has this pinned file any more: {rel}")
+            lock.absent.add(rel)
         return None
+
+    @staticmethod
+    def _get(url: str) -> bytes | None:
+        """The body, or None when the repository says it does not have it (vendor repositories
+        answer 400, 401 or 403 for that)."""
+        error: Exception | None = None
+        for attempt in range(3):
+            try:
+                return download(url)
+            except urllib.error.HTTPError as e:
+                if e.code in (404, 403, 401, 400):
+                    return None
+                error = e
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+                error = e
+            time.sleep(1 + attempt)
+        raise BenchError(f"cannot download {url}: {error}")
 
     def _dir(self, g: str, a: str, v: str) -> Path:
         return self.cache / g.replace(".", "/") / a / v
@@ -143,7 +190,7 @@ class Resolver:
             return []
         rel = f"{g.replace('.', '/')}/{a}/maven-metadata.xml"
         dest = self.cache / g.replace(".", "/") / a / "maven-metadata.xml"
-        p = self._fetch(rel, dest, _key(g, a))
+        p = self._fetch(rel, dest, _key(g, a), pin=False)
         if not p:
             return []
         root = ET.parse(p).getroot()
@@ -215,6 +262,8 @@ class Resolver:
                 n = re.sub(r"\$\{([^}]+)\}", lambda m: props.get(m.group(1), m.group(0)), s)
                 if n == s:
                     break
+                if len(n) > 10_000:
+                    raise BenchError(f"property expansion too long in {g}:{a}:{v}")
                 s = n
             return s
 
@@ -272,6 +321,17 @@ class Resolver:
             m.group(3).strip(),
             m.group(4) == "]",
         )
+        key = f"{g}:{a} {spec}"
+        if self.lock and not self.lock.updating:
+            if key not in self.lock.ranges:
+                raise BenchError(f"version range not in artifacts.lock.json: {key}")
+            return self.lock.ranges[key]
+        chosen = self._newest(g, a, lo, lo_inc, hi, hi_inc)
+        if self.lock:
+            self.lock.ranges[key] = chosen
+        return chosen
+
+    def _newest(self, g: str, a: str, lo: str, lo_inc: bool, hi: str, hi_inc: bool) -> str:
         cands = []
         for v in self.versions(g, a):
             vk = version_key(v)
@@ -352,8 +412,6 @@ class Resolver:
 
 
 if __name__ == "__main__":
-    import json
-
     cache = Path(sys.argv[1])
     coord = sys.argv[2]
     repos = sys.argv[3].split(",") if len(sys.argv) > 3 else None

@@ -1,7 +1,7 @@
-# Pinned SDKs for the synthetic-APK ground-truth benchmark (bench/README.md).
+# Pinned SDKs for the synthetic-APK ground-truth benchmark (README.md).
 #
 # Each [[sdk]] is one registry SDK (`id` = registry id) added to a test app through one Maven
-# coordinate at an exact version. `repo` names the Maven repository (bench/resolve.py REPOS).
+# coordinate at an exact version. `repo` names the Maven repository (resolve.py REPOS).
 # `init` is Java placed in a static method with `a` (Activity), `c` (Context) and `app`
 # (Application) in scope, wrapped in try/catch(Throwable). It makes the app call the SDK the way a
 # real app would, so R8 keeps the code an app would really use. When `init` does not compile
@@ -334,11 +334,11 @@ coord = "com.heapanalytics.android:heap-android-client:1.10.6"
 repo = "central"
 init = "com.heapanalytics.android.Heap.init(c, \"id\");"
 
-# Libraries that are not trackers, for negative apps.
+# Libraries that are not in the sdklens registry, for negative apps.
 [[negative]]
 id = "okhttp"
 # okhttp 5 is a Kotlin Multiplatform module whose JVM jar is empty (Gradle picks okhttp-android
-# through Gradle module metadata, which bench/resolve.py does not read); 4.12.0 is a plain jar.
+# through Gradle module metadata, which resolve.py does not read); 4.12.0 is a plain jar.
 coord = "com.squareup.okhttp3:okhttp:4.12.0"
 repo = "central"
 init = "new okhttp3.OkHttpClient();"
